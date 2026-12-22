@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Leo en inglés</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="covers.css">
+<meta name="theme-color" content="#24161E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Leo en inglés">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>html{background:#24161E}</style>
+</head>
+<body>
+
+<!-- Biblioteca -->
+<section id="v-library" class="view on">
+  <div class="scroll" id="lib-scroll">
+    <header class="top">
+      <h1>Mi biblioteca</h1>
+      <p class="sub" id="lib-sub"></p>
+    </header>
+    <div id="continue"></div>
+    <div class="chips" id="levels-row"></div>
+    <div class="chips" id="chips"></div>
+    <div class="shelf" id="grid"></div>
+    <div class="empty" id="lib-empty" hidden>
+      <p>No hay libros en esta sección.</p>
+    </div>
+  </div>
+  <button class="fab" id="fab" aria-label="Agregar libro">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+</section>
+
+<!-- Mis frases -->
+<section id="v-phrases" class="view">
+  <div class="scroll">
+    <header class="top">
+      <h1>Mis palabras</h1>
+      <p class="sub" id="ph-sub"></p>
+    </header>
+    <div class="search" id="ph-search-wrap">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+      <input id="ph-search" type="search" placeholder="Buscar en inglés o español" autocomplete="off">
+    </div>
+    <ul class="plist" id="plist"></ul>
+    <div class="empty" id="ph-empty" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16l-5-3.5L7 20z"/></svg>
+      <p>Mientras lees, toca una palabra y luego <b>Guardar</b>. Aparecerá aquí con su traducción.</p>
+    </div>
+  </div>
+</section>
+
+<!-- Barra inferior -->
+<nav class="tabs" id="tabs">
+  <button class="tab on" data-view="library">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z"/><path d="M12 6v13.5"/></svg>
+    <span>Biblioteca</span>
+  </button>
+  <button class="tab" data-view="phrases">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16l-5-3.5L7 20z"/></svg>
+    <span>Mis palabras</span><i class="badge" id="ph-badge" hidden></i>
+  </button>
+</nav>
+
+<!-- Importar -->
+<section id="v-import" class="view">
+  <header class="bar">
+    <button class="icon" data-act="home" aria-label="Volver">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <h2>Nuevo libro</h2>
+  </header>
+  <div class="scroll form">
+    <label class="lbl" for="im-text">Tu historia en inglés</label>
+    <div class="paste-row">
+      <button class="btn ghost" id="im-paste">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9z"/></svg>
+        Pegar
+      </button>
+      <label class="btn ghost" for="im-doc">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>
+        Cargar Word o PDF
+      </label>
+      <input id="im-doc" class="hidden-file" type="file" accept=".docx,.pdf,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain">
+      <button class="btn ghost" id="im-clear">Borrar</button>
+      <span class="count" id="im-count"></span>
+    </div>
+    <p class="docnote" id="im-docnote" hidden></p>
+    <textarea id="im-text" placeholder="Pega aquí el texto en inglés, o carga un documento Word o PDF."></textarea>
+    <p class="err" id="im-err" hidden></p>
+
+    <label class="lbl" for="im-title">Título</label>
+    <input id="im-title" type="text" placeholder="Se toma de la primera línea si lo dejas vacío" autocomplete="off">
+
+    <span class="lbl">Nivel de inglés</span>
+    <div class="levels" id="im-levels"></div>
+
+    <span class="lbl">Género de la carátula</span>
+    <div class="genres" id="im-genres"></div>
+
+    <span class="lbl">Imagen de la carátula (opcional)</span>
+    <div class="imgpick">
+      <label class="btn ghost" for="im-file">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-5 4 4 3-3 4 4"/></svg>
+        Elegir imagen
+      </label>
+      <input id="im-file" type="file" accept="image/*">
+      <button class="btn ghost" id="im-noimg" hidden>Quitar imagen</button>
+    </div>
+
+    <div class="preview" id="im-preview"></div>
+
+    <button class="btn primary big" id="im-go">Crear libro</button>
+  </div>
+</section>
+
+<!-- Lector -->
+<section id="v-reader" class="view dark">
+  <header class="rbar">
+    <button class="icon" data-act="home" aria-label="Volver a la biblioteca">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <h2 id="r-title"></h2>
+    <button class="icon txt" id="r-smaller" aria-label="Letra más pequeña">A<small>−</small></button>
+    <button class="icon txt" id="r-bigger" aria-label="Letra más grande">A<small>+</small></button>
+  </header>
+  <div class="stage" id="stage">
+    <div class="flow" id="flow" lang="en"></div>
+  </div>
+  <footer class="rfoot">
+    <button class="icon" id="r-prev" aria-label="Página anterior">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <div class="pg">
+      <span id="r-page"></span>
+      <div class="pbar"><i id="r-pbar"></i></div>
+    </div>
+    <button class="icon" id="r-next" aria-label="Página siguiente">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
+  </footer>
+</section>
+
+<!-- Ventanita de traducción -->
+<div class="pop" id="pop" hidden>
+  <p class="pen"><span id="pop-en"></span>
+    <button class="say" id="pop-say" aria-label="Escuchar en inglés">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18.2 6.5a8 8 0 0 1 0 11"/></svg>
+    </button></p>
+  <p class="pes" id="pop-es"></p>
+  <p class="pnote" id="pop-note" hidden></p>
+  <div class="prow">
+    <button class="psave" id="pop-save">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16l-5-3.5L7 20z"/></svg>
+      <span>Guardar</span>
+    </button>
+    <button class="pmore" id="pop-more">Ver la frase</button>
+  </div>
+  <div class="pphrase" id="pop-phrase" hidden>
+    <p class="ppen"><span id="pop-pen"></span>
+      <button class="say" id="pop-say2" aria-label="Escuchar la frase en inglés">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18.2 6.5a8 8 0 0 1 0 11"/></svg>
+      </button></p>
+    <p class="ppes" id="pop-pes"></p>
+  </div>
+  <i class="arrow" id="pop-arrow"></i>
+</div>
+
+<!-- Confirmación -->
+<div class="overlay" id="sheet" hidden>
+  <div class="sheet-card">
+    <h3 id="sheet-title"></h3>
+    <p id="sheet-msg"></p>
+    <div class="sheet-row">
+      <button class="btn ghost" id="sheet-no">Cancelar</button>
+      <button class="btn danger" id="sheet-yes">Eliminar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="stories.js"></script>
+<script src="dict.js"></script>
+<script src="covers.js"></script>
+<script src="chunker.js"></script>
+<script src="docimport.js"></script>
+<script src="app.js"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+}
+// Pide al navegador que no borre los libros y palabras guardados
+if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(function () {}); }
+</script>
+</body>
+</html>
