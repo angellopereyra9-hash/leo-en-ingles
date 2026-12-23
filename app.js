@@ -38,6 +38,7 @@
     phrases: Store.get('phrases', []),
     prefs: Store.get('prefs', {}),
     hidden: Store.get('hidden', []),
+    favs: Store.get('favs', {}),
     view: 'library', filter: 'all', level: 'all', newId: null,
     wcache: Store.get('wcache', {})
   };
@@ -111,11 +112,18 @@
       return '<button class="chip' + (l[0] === S.level ? ' on' : '') + '" data-level="' + l[0] + '">' + l[1] +
         (l[2] ? '<small>' + starsTxt(l[2]) + '</small>' : '') + '</button>';
     }).join('');
+    var sort = S.prefs.sort || 'rec';
+    $('sort-row').innerHTML = '<span class="sort-lbl">Ordenar</span>' +
+      [['rec', 'Recomendado'], ['new', 'Recién agregados'], ['fav', 'Favoritos']].map(function (o) {
+        return '<button class="chip' + (o[0] === sort ? ' on' : '') + '" data-sort="' + o[0] + '">' + o[1] + '</button>';
+      }).join('');
     var list = all.filter(function (b) {
       var okG = S.filter === 'all' || (S.filter === 'mine' ? !b.seed : b.genre === S.filter);
       var okL = S.level === 'all' || b.nivel === S.level;
       return okG && okL;
     });
+    list = sortBooks(list, sort);
+    $('fav-hint').hidden = !(sort === 'fav' && !all.some(function (b) { return S.favs[b.id]; }));
     var html = list.map(bookCard).join('');
     if (S.hidden.length && S.filter === 'all' && S.level === 'all') {
       html += '<button class="btn ghost restore" data-act="restore">Recuperar las historias de ejemplo</button>';
@@ -124,6 +132,32 @@
     $('lib-empty').hidden = list.length > 0;
   }
 
+  /* Orden: recomendado (el de siempre), recién agregados o favoritos primero */
+  function sortBooks(list, sort) {
+    var pos = {};
+    list.forEach(function (b, i) { pos[b.id] = i; });
+    var seedIdx = {};
+    (window.SEED_BOOKS || []).forEach(function (b, i) { seedIdx[b.id] = i; });
+    function added(b) { return b.seed ? (seedIdx[b.id] || 0) : 1e13 + (b.created || 0); }
+    var out = list.slice();
+    if (sort === 'new') out.sort(function (a, b) { return added(b) - added(a) || pos[a.id] - pos[b.id]; });
+    else if (sort === 'fav') out.sort(function (a, b) {
+      var fa = S.favs[a.id] || 0, fb = S.favs[b.id] || 0;
+      if (!!fa !== !!fb) return fa ? -1 : 1;
+      return (fb - fa) || pos[a.id] - pos[b.id];
+    });
+    return out;
+  }
+  function toggleFav(id) {
+    var on = !S.favs[id];
+    if (on) S.favs[id] = Date.now(); else delete S.favs[id];
+    Store.set('favs', S.favs);
+    haptic();
+    renderLibrary();
+    toast(on ? 'Agregado a favoritos' : 'Quitado de favoritos');
+  }
+  var HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/></svg>';
+
   function bookCard(b) {
     var p = pct(b);
     var meta = metaOf(b);
@@ -131,6 +165,8 @@
     // div y no <button>: en la tablet Huawei el botón no estiraba la portada y quedaba con 0 de ancho
     return '<div class="book" role="button" tabindex="0" data-open="' + esc(b.id) + '">' +
       (b.id === S.newId ? '<span class="bk-new">Nuevo</span>' : '') +
+      '<button class="bk-fav' + (S.favs[b.id] ? ' on' : '') + '" data-fav="' + esc(b.id) + '" aria-pressed="' + (S.favs[b.id] ? 'true' : 'false') +
+      '" aria-label="' + (S.favs[b.id] ? 'Quitar de favoritos' : 'Marcar como favorito') + '">' + HEART + '</button>' +
       Covers.html(b) + '<div class="bk-title">' + esc(b.title) + '</div>' +
       '<div class="bk-meta">' + esc(meta) + line2 + '</div></div>';
   }
@@ -139,7 +175,7 @@
   var lp = { t: null }, suppressClick = false;
   $('grid').addEventListener('pointerdown', function (e) {
     var b = e.target.closest('.book');
-    if (!b) return;
+    if (!b || e.target.closest('.bk-fav')) return;
     lp.x = e.clientX; lp.y = e.clientY;
     clearTimeout(lp.t);
     lp.t = setTimeout(function () {
@@ -171,6 +207,7 @@
       if (b.seed) { S.hidden.push(b.id); Store.set('hidden', S.hidden); }
       else { S.user = S.user.filter(function (x) { return x.id !== b.id; }); saveUser(); }
       delete S.progress[b.id]; Store.set('progress', S.progress);
+      if (S.favs[b.id]) { delete S.favs[b.id]; Store.set('favs', S.favs); }
       if (S.prefs.last === b.id) { delete S.prefs.last; Store.set('prefs', S.prefs); }
       renderLibrary();
       toast('Libro eliminado');
@@ -779,9 +816,11 @@
 
   /* ---------- Clics generales ---------- */
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-act],[data-open],[data-filter],[data-level],[data-imlevel],[data-view],[data-genre],[data-del]');
+    var t = e.target.closest('[data-fav],[data-sort],[data-act],[data-open],[data-filter],[data-level],[data-imlevel],[data-view],[data-genre],[data-del]');
     if (!t) return;
     var d = t.dataset;
+    if (d.fav != null) { if (suppressClick) { suppressClick = false; return; } toggleFav(d.fav); return; }
+    if (d.sort) { S.prefs.sort = d.sort; Store.set('prefs', S.prefs); renderLibrary(); $('lib-scroll').scrollTop = Math.min($('lib-scroll').scrollTop, $('grid').offsetTop - 140); return; }
     if (d.act === 'home') show('library');
     else if (d.act === 'restore') { S.hidden = []; Store.set('hidden', S.hidden); renderLibrary(); toast('Historias de ejemplo recuperadas'); }
     else if (d.open != null) { if (suppressClick) { suppressClick = false; return; } openBook(d.open); }

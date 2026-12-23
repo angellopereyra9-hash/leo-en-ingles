@@ -136,7 +136,7 @@ textarea:focus,input:focus{border-color:var(--plum)}
 .rbar h2{font:600 17px var(--read);color:var(--ink2);text-align:center}
 .stage{position:relative;flex:1;overflow:hidden;margin:4px 30px 0;margin:4px max(22px,5vw) 0;touch-action:none}
 .flow{position:absolute;left:0;top:0;column-fill:auto;font:400 var(--fs,18px)/1.62 var(--read);color:var(--ink);transition:transform .32s cubic-bezier(.2,.75,.25,1);will-change:transform}
-.flow p{margin:0 0 .55em;text-indent:1.3em;orphans:2;widows:2;text-align:justify}
+.flow p{margin:0 0 .75em;text-indent:0;orphans:2;widows:2;text-align:justify}
 .flow .fin p{text-align:center}
 .flow .tp + p,.flow p.first{text-indent:0}
 .flow p.first::first-letter{float:left;font:600 3.3em/.82 var(--read);color:var(--honey);margin:.08em .08em 0 0}
@@ -265,3 +265,10 @@ textarea::placeholder,input::placeholder{color:var(--plum3)}
 .cover .ph,.cover.photo::after{border-radius:inherit}
 /* Botón Compartir de Claude: solo aparece en la versión web cuando Claude lo ofrece (en la app Android no se ve) */
 .top-share{position:absolute;top:34px;right:0}
+/* v1.3.6: orden de la biblioteca y favoritos */
+.sort-lbl{flex:none;align-self:center;font:700 14px var(--ui);color:var(--plum3);margin-right:2px}
+.fav-hint{margin:4px 0 14px;font:600 14px/1.4 var(--ui);color:var(--plum3)}
+.bk-fav{position:absolute;top:7px;left:15px;z-index:4;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:rgba(23,14,19,.55);display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.bk-fav svg{width:19px;height:19px;fill:none;stroke:#FFF1DF;stroke-width:2;stroke-linejoin:round}
+.bk-fav.on svg{fill:var(--coral);stroke:var(--coral)}
+.bk-fav:active{transform:scale(.9)}
