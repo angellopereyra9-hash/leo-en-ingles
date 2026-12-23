@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es" class="web"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Arcana</title>
+<link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="app.css">
+<meta name="description" content="Lector de libros: tus PDF ordenados por autor, con notas, voz y traducción. Todo se guarda en tu equipo.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0E0C15">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Arcana">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>html{background:#0E0C15}</style></head><body>
+<main id="app">
+  <section class="view" id="v-home"></section>
+  <section class="view" id="v-authors"></section>
+  <section class="view" id="v-cats"></section>
+  <section class="view" id="v-saved"></section>
+  <section class="view" id="v-sub"></section>
+</main>
+<div id="pickbar" hidden></div>
+<nav id="tabs"></nav>
+<section id="reader" hidden>
+  <div id="stage">
+    <div id="libro" lang="es"><div id="flow"></div></div>
+    <div id="pdf"></div>
+    <div id="warm"></div><div id="ruler" hidden></div>
+    <div id="busy" hidden><i></i><span></span></div>
+  </div>
+  <button id="pill"></button>
+  <header id="rtop"></header>
+  <footer id="rbot"></footer>
+  <div id="player" hidden></div>
+  <div id="selbar" hidden></div>
+  <div id="word" hidden></div>
+  <div id="rsvp" hidden></div>
+  <div id="flash" hidden></div>
+</section>
+<div id="sheet" class="sheet-wrap" hidden><div id="sheet-in"></div></div>
+<div id="lightbox" hidden></div>
+<div id="toast" hidden></div>
+<script>window.ARCANA_SCRIPTS=["lib/dict-en.js", "lib/fflate.js", "lib/pdf.min.js", "core.js", "catalog.js", "dict.js", "text.js", "reader.js", "traductor.js", "ui.js"]</script>
+<script src="webnative.js"></script>
+</body></html>
