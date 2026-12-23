@@ -35,7 +35,7 @@ async function openBook(id, at) {
     R.page = clamp((at && at.p) || pg.page || 1, 1, d.total); R.q = at ? (at.q || '') : (pg.q || '');
     R.tr = 'no'; CH = 6; if (Tr.can(d.lang) && pg.tr && pg.tr !== 'no' && d.hasText && await Tr.have(d.lang)) { R.tr = pg.tr; CH = 1; if (d.scan && !d.ocr) d.ocr = d.trOcr = true; if (R.mode === 'libro') busy('Traduciendo la página…'); }
     drawBars(); try { await show(); } catch (e) { if (R.tr === 'no' || tk !== R.tk) throw e; R.tr = 'no'; CH = 6; toast('No se pudo traducir: ' + e.message); await show(); } if (tk !== R.tk) return;
-    busy(null); touchPos(true); R.loading = false;
+    busy(null); R.quiet = Date.now(); touchPos(true); R.loading = false;
     if (!P.seen) { P.seen = 1; save('prefs'); setUI(true); toast('Toca los números de abajo o un margen para ver u ocultar las opciones'); }
   } catch (e) {
     if (tk !== R.tk) return; R.loading = false; busy(null); closeBook(); if (e.message === 'login') return toast('Google pide que vuelvas a entrar para descargar', 'Entrar', () => login(id));
@@ -45,10 +45,12 @@ async function openBook(id, at) {
 function closeBook() {
   R.tk = (R.tk || 0) + 1; R.loading = false; Voz.stop(); Auto.stop(); closeRsvp(); hideWord(); hideSel(); Sheet.close(); busy(null);
   if (R.doc) { touchPos(); R.doc.destroy(); R.doc = null; } Tr.flush(); Tr.off();
-  R.open = false; V.clear(); flow.innerHTML = ''; reader.hidden = true; document.body.classList.remove('reading'); fire('reading', { on: false }); fire('orient', { v: 'auto' }); fire('bright', { v: -1 }); flush(); render();
+  R.open = false; V.clear(); flow.innerHTML = ''; reader.hidden = true; document.body.classList.remove('reading'); fire('reading', { on: false }); fire('orient', { v: 'auto' }); fire('bright', { v: -1 }); flush(); render(); Sy.soon(300);
 }
 function touchPos(now) {
   if (!R.doc) return; const id = R.book.id, o = S.prog[id] || {};
+  /* «sp» es la última posición elegida pasando páginas; abrir un libro no cuenta como avance frente a otros equipos */
+  if (!o.sp || (Date.now() - (R.quiet || 0) > 900 && (o.page !== R.page || (R.q && o.q !== R.q)))) o.sp = { page: R.page, total: R.total, q: R.q || '', mv: Date.now() };
   S.prog[id] = Object.assign(o, { page: R.page, total: R.total, q: R.q || '', mode: R.mode, last: Date.now(), off: false }); save('prog'); drawPos();
 }
 async function show() {
@@ -172,7 +174,7 @@ flow.style.transform = 'translateX(0)'; this.count(); this.ix = null;
       if (await this.load(c)) { this.set(dir > 0 ? 0 : this.count() - 1); if (P.anim) { const x = -this.col * this.d.W; flow.style.transform = 'translateX(' + (x + dir * this.d.W) + 'px)'; flow.getBoundingClientRect(); flow.classList.add('anim'); flow.style.transform = 'translateX(' + x + 'px)'; } HL.apply(); }
     } catch (e) { toast('No se pudo traducir: ' + e.message); this.set(this.col, true); } finally { this.busy = false; if (slow) { clearTimeout(slow); busy(null); } }
   },
-  async relay() { if (R.doc) await this.go({ p: R.page, q: R.q, force: true }); }
+  async relay() { R.quiet = Date.now(); if (R.doc) await this.go({ p: R.page, q: R.q, force: true }); }
 };
 /* Deslizar para pasar la hoja */
 let dr = null;
@@ -481,7 +483,7 @@ async function snap() {
 }
 
 /* ---------- Barras ---------- */
-async function goTo(p, q) { R.page = clamp(p, 1, R.total); R.q = q || ''; if (R.mode === 'libro') await L.go({ p: R.page, q }); else { V.first = 0; V.to(R.page); V.seek(R.page, q); } touchPos(); }
+async function goTo(p, q) { R.quiet = 0; R.page = clamp(p, 1, R.total); R.q = q || ''; if (R.mode === 'libro') await L.go({ p: R.page, q }); else { V.first = 0; V.to(R.page); V.seek(R.page, q); } touchPos(); }
 function drawBars() {
   const b = R.book; $('#rtop').innerHTML = '<button class="ibtn" data-a="back" aria-label="Volver">' + ic('back') + '</button><div class="tt"><b>' + esc(b.title) + '</b><span>' + esc(b.author) + '</span></div><div class="sw"><button data-m="libro" class="' + (R.mode === 'libro' ? 'on' : '') + '">Libro</button><button data-m="pdf" class="' + (R.mode === 'pdf' ? 'on' : '') + '">PDF</button></div><button class="ibtn" data-a="shot" aria-label="Pantallazo">' + ic('camera') + '</button><button class="ibtn" data-a="set" aria-label="Ajustes de lectura">' + ic('gear') + '</button>';
   $('#rtop').onclick = e => { const t = e.target.closest('button'); if (!t) return; if (t.dataset.m) setMode(t.dataset.m); else ({ back: closeBook, shot: snap, set: openSettings }[t.dataset.a])(); };
