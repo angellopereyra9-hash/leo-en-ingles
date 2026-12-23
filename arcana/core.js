@@ -48,7 +48,7 @@ const ICON = {
 const ic = n => '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[n] + '</svg>';
 
 /* ---- Puente ---- */
-const VER = '1.8';
+const VER = '1.9';
 const A = window.Android || null, WEB = !A && window.WN ? window.WN : null; // WEB: versión para iPhone
 const Native = {
   cbs: {}, n: 0,
@@ -102,7 +102,7 @@ const S = {
 };
 const timers = {};
 function save(k) {
-  if ((k === 'marks' || k === 'secs' || k === 'words') && typeof Sy !== 'undefined' && !Sy.busy) Sy.soon(8000);
+  if ((k === 'marks' || k === 'secs' || k === 'words' || k === 'prefs' || k === 'meta') && typeof Sy !== 'undefined' && !Sy.busy) Sy.soon(8000);
   const f = { lib: 'library', meta: 'meta', prog: 'progress', marks: 'marks', words: 'words', shots: 'shots', secs: 'sections', dict: 'dictcache', prefs: 'prefs' }[k];
   clearTimeout(timers[k]);
   timers[k] = setTimeout(() => { timers[k] = 0; Native.save(f, S[k]); }, 250);
