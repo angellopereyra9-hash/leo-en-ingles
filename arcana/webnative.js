@@ -16,6 +16,7 @@
 
   /* ---- Google Drive: permiso de solo lectura, dura una hora ---- */
   const API = 'https://www.googleapis.com/drive/v3/files', FOLDER = 'application/vnd.google-apps.folder', GDOC = 'application/vnd.google-apps.document', HERE = location.origin + location.pathname.replace(/index\.html$/, '');
+  const cid = () => mem.oauth || window.ARCANA_CLIENT || '';
   const tok = () => { const a = mem.auth || {}; return a.t && a.exp > Date.now() ? a.t : null; };
   const save = (n, v) => { mem[n] = v; return put('data', n, v); };
   async function g(url) {
@@ -77,9 +78,9 @@
   let reading = false; document.addEventListener('visibilitychange', () => { if (!document.hidden && reading) wake(true); });
   const M = {
     async ensure(a) { let b = await get('books', a.id); if (b) return { size: b.size }; if (a.src !== 'drive') throw new Error('ese libro ya no está en el iPhone, vuelve a agregarlo'); b = await pull(API + '/' + safe(a.id) + (a.mime === GDOC ? '/export?mimeType=application/pdf' : '?alt=media&supportsAllDrives=true'), true, (got, total) => ev('progress', { id: a.id, got, total }), a.size); if (a.size && a.mime !== GDOC && b.size !== a.size) throw new Error('la descarga se cortó, inténtalo otra vez'); await put('books', a.id, b); wantCover(a.id, a.name); return { size: b.size }; },
-    async driveStatus() { return { on: !!mem.oauth && !!(mem.auth && mem.auth.ever), client: !!mem.oauth, fresh: !!tok() }; },
+    async driveStatus() { return { on: !!cid() && !!(mem.auth && mem.auth.ever), client: !!cid(), fresh: !!tok() }; },
     async driveClient(a) { await save('oauth', a.id); await save('auth', {}); },
-    async driveLogin(a) { const s = Math.random().toString(36).slice(2) + Date.now().toString(36); await save('pend', { s, open: (a && a.open) || '' }); location.href = 'https://accounts.google.com/o/oauth2/v2/auth?client_id=' + encodeURIComponent(mem.oauth) + '&redirect_uri=' + encodeURIComponent(HERE) + '&response_type=token&include_granted_scopes=true&scope=' + encodeURIComponent('https://www.googleapis.com/auth/drive.readonly') + '&state=' + s; return new Promise(() => { }); },
+    async driveLogin(a) { const s = Math.random().toString(36).slice(2) + Date.now().toString(36); await save('pend', { s, open: (a && a.open) || '' }); location.href = 'https://accounts.google.com/o/oauth2/v2/auth?client_id=' + encodeURIComponent(cid()) + '&redirect_uri=' + encodeURIComponent(HERE) + '&response_type=token&include_granted_scopes=true&scope=' + encodeURIComponent('https://www.googleapis.com/auth/drive.readonly') + '&state=' + s; return new Promise(() => { }); },
     async driveCancel() { }, async driveLogout() { const t = tok(); await save('auth', {}); if (t) fetch('https://oauth2.googleapis.com/revoke?token=' + encodeURIComponent(t), { method: 'POST' }).catch(() => { }); },
     async driveFolders(a) { return list("'" + safe(a.id) + "' in parents and trashed=false and mimeType='" + FOLDER + "'", 'id,name'); }, async sync(r) { return tree(r.id); },
     async covers(a) { for (const b of a.books) { if (urls.cover[b.id]) { ev('cover', { id: b.id }); continue; } if (b.thumb && tok()) { try { const r = await fetch(b.thumb.replace(/=s\d+$/, '=s600')); if (r.ok) { const j = await r.blob(); if (/^image/.test(j.type)) { await put('covers', b.id, j); setUrl('cover', b.id, j); ev('cover', { id: b.id }); continue; } } } catch (e) { /* se dibuja al descargar el libro */ } } wantCover(b.id, b.name); } },
