@@ -228,8 +228,9 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 #player .go{background:var(--gold);color:var(--goldink)}
 #player .sp{font-weight:800;font-size:14px;width:58px;height:48px;color:var(--gold)}
 #selbar{position:absolute;left:50%;bottom:0;transform:translateX(-50%);z-index:8;width:100%;max-width:440px;background:var(--ink2);border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;padding:5px 10px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.55);color:var(--moon);transition:transform .22s ease-out;-webkit-user-select:none;user-select:none}
-#selbar.min{transform:translate(-50%,calc(100% - 59px));transform:translate(-50%,calc(100% - 59px - min(env(safe-area-inset-bottom),14px)));cursor:pointer}
-#selbar.min .sb{pointer-events:none;opacity:.55}
+#selbar.min{transform:translate(-50%,calc(100% - 52px));transform:translate(-50%,calc(100% - 52px - min(env(safe-area-inset-bottom),14px)));cursor:pointer}
+#selbar.min .sb{visibility:hidden}
+#selgrip.np{width:auto;padding:0 16px;border-radius:23px;display:flex;align-items:center;gap:8px;font:700 15px var(--ui);white-space:nowrap}#selgrip.np[hidden]{display:none}#selgrip span{display:none;pointer-events:none}#selgrip.np span{display:inline}
 .stab{display:grid;grid-template-columns:1fr 84px 1fr;align-items:center;margin-bottom:6px}
 .stab button{display:flex;align-items:center;justify-content:center;gap:7px;height:42px;font-weight:700;font-size:15px;color:var(--moon)}.stab svg{width:20px;height:20px;color:var(--gold)}
 .stab .ar{background:var(--gold);border-radius:22px;height:38px}.stab .ar svg{width:26px;height:26px;color:var(--ink);stroke-width:2.6;transition:transform .22s;transform:rotate(180deg)}#selbar.min .ar svg{transform:none}

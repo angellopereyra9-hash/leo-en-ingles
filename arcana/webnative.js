@@ -107,5 +107,15 @@
     try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { /* opcional */ }
     for (const s of window.ARCANA_SCRIPTS) await new Promise((ok, no) => { const e = document.createElement('script'); e.src = s; e.onload = ok; e.onerror = no; document.body.append(e); });
   })();
-  if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker && navigator.serviceWorker.register('sw.js').catch(() => { });
+  if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') if (navigator.serviceWorker) {
+    /* Se actualiza sola: busca versión nueva al abrir y al volver, y se recarga cuando no estás leyendo */
+    let reg = null, last = 0; const look = () => { if (reg && navigator.onLine && Date.now() - last > 30000) { last = Date.now(); reg.update().catch(() => { }); } };
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { reg = r; look(); }).catch(() => { });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); }); addEventListener('online', look);
+    const go = () => { if (typeof flush === 'function') flush(); setTimeout(() => location.reload(), 350); }, free = () => typeof R !== 'undefined' && !R.open && $('#sheet').hidden && !Dl.on;
+    navigator.serviceWorker.addEventListener('message', e => {
+      if (e.data !== 'astra-nueva') return; if (e.ports[0]) e.ports[0].postMessage('ok'); if (typeof R === 'undefined' || free()) return go();
+      if (!Dl.on) toast('Hay una versión nueva de Astra', 'Actualizar', go); const t = setInterval(() => { if (free()) { clearInterval(t); go(); } }, 1500);
+    });
+  }
 })();
