@@ -332,3 +332,8 @@ html.web .sws input{opacity:.01}
 .bk.lift{z-index:6;opacity:.96}.bk.lift>.cv,.bk.mv>.cv{outline:2px solid var(--gold);outline-offset:3px;box-shadow:0 16px 30px rgba(0,0,0,.7)}.bk.lift:active>.cv{transform:none}
 .bk.mv{touch-action:none}.mvb{display:flex;justify-content:space-between;margin:10px -4px 0;gap:2px}.mvb button{flex:1;height:44px;border-radius:10px;background:var(--gold);color:var(--ink);display:grid;place-items:center}.mvb button:nth-child(2){background:var(--ink3);color:var(--gold)}.mvb svg{width:22px;height:22px}
 #ai-t{font:500 16px/1.45 var(--ui);resize:none}
+
+/* Guardar en sección y textos sin color */
+.dots .nc i,.tx .by i.nc{background:linear-gradient(135deg,transparent 46%,var(--mist) 46%,var(--mist) 54%,transparent 54%)!important;border:1.500px solid var(--mist)}
+.cite{font:400 17px/1.5 var(--read);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+#ss-l small{margin-left:auto;white-space:nowrap}#ss-l span{overflow-wrap:anywhere;text-align:left}

@@ -1,5 +1,5 @@
 'use strict';
-/* Arcana en el navegador (iPhone): hace el trabajo que en Android hace la parte nativa.
+/* Astra en el navegador (iPhone): hace el trabajo que en Android hace la parte nativa.
    Todo se guarda en este equipo (IndexedDB). Nada se envía a ningún servidor propio. */
 (() => {
   const DB = 'arcana', ST = ['data', 'books', 'covers', 'shots', 'tr']; let db; const mem = {}, urls = { cover: {}, shot: {} }, blobs = {};
@@ -102,7 +102,7 @@
   /* ---- Arranque ---- */
   (async () => {
     try { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => ST.forEach(s => r.result.createObjectStore(s)); db = await rq(r); db.onversionchange = () => db.close(); Object.assign(mem, await all('data')); for (const [k, s] of [['cover', 'covers'], ['shot', 'shots']]) { const o = await all(s); for (const i in o) setUrl(k, i, o[i]); } }
-    catch (e) { document.body.innerHTML = '<p style="color:#EFE6D4;font:18px/1.5 sans-serif;padding:20vh 28px;text-align:center">Arcana necesita guardar datos en tu iPhone. Ábrela en Safari sin navegación privada.</p>'; return; }
+    catch (e) { document.body.innerHTML = '<p style="color:#EFE6D4;font:18px/1.5 sans-serif;padding:20vh 28px;text-align:center">Astra necesita guardar datos en tu iPhone. Ábrela en Safari sin navegación privada.</p>'; return; }
     if (/access_token=|error=/.test(location.hash)) { const h = new URLSearchParams(location.hash.slice(1)), p = mem.pend || {}; history.replaceState(null, '', HERE); if (h.get('state') && h.get('state') === p.s) { if (h.get('access_token') && /drive\.readonly/.test(h.get('scope') || '')) { await save('auth', { t: h.get('access_token'), exp: Date.now() + (+h.get('expires_in') || 3600) * 1000 - 120000, ever: 1 }); WN.pending = { ok: true, open: p.open }; } else WN.pending = { ok: false, msg: h.get('error') === 'access_denied' ? 'no se dio el permiso en Google' : 'falta marcar la casilla para ver los archivos de Drive' }; await save('pend', {}); } }
     try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { /* opcional */ }
     for (const s of window.ARCANA_SCRIPTS) await new Promise((ok, no) => { const e = document.createElement('script'); e.src = s; e.onload = ok; e.onerror = no; document.body.append(e); });

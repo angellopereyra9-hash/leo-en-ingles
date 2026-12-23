@@ -269,7 +269,7 @@ const HL = {
   },
   apply() {
     if (!R.doc) return; this.items = []; const by = {}; for (const c in COLORS) by[c] = [];
-    for (const m of S.marks) { if (m.book !== R.book.id) continue; if (R.mode === 'libro' ? Math.abs(m.page - R.page) > CH + 2 : ![m.page, m.page + 1].some(p => V.on.has(p))) continue; for (const r of this.locate(m.page, m.text, m.h)) { by[m.color].push(r); this.items.push({ m, r }); } }
+    for (const m of S.marks) { if (m.book !== R.book.id || !m.color) continue; if (R.mode === 'libro' ? Math.abs(m.page - R.page) > CH + 2 : ![m.page, m.page + 1].some(p => V.on.has(p))) continue; for (const r of this.locate(m.page, m.text, m.h)) { by[m.color].push(r); this.items.push({ m, r }); } }
     for (const c in by) this.set(c, by[c]); Voz.mark();
   },
   at(x, y) { for (const i of this.items) for (const r of i.r.getClientRects()) if (x >= r.left - 2 && x <= r.right + 2 && y >= r.top - 2 && y <= r.bottom + 2) return i.m; return null; }
@@ -292,14 +292,16 @@ function selInfo() {
   const root = R.mode === 'pdf' && e ? V.on.get(p) : null; if (root && root.ix) { const i = root.ix.nodes.indexOf(r.startContainer); if (i >= 0) { const k = root.ix.ni.indexOf(i); if (k >= 0) h = +(k / root.ix.s.length).toFixed(3); } }
   return { text: cleanSel(), page: p, h, rect: r.getBoundingClientRect() };
 }
-const dots = c => '<div class="dots">' + Object.keys(COLORS).map(k => '<button data-c="' + k + '" class="' + (k === c ? 'on' : '') + '" aria-label="' + COLORS[k][1] + '"><i style="background:' + COLORS[k][0] + '"></i></button>').join('') + '</div>';
+const colr = m => COLORS[m.color] || ['transparent', 'Sin color'];
+const dots = (c, none) => '<div class="dots">' + (none ? '<button data-c="" class="nc' + (c ? '' : ' on') + '" aria-label="Sin color"><i></i></button>' : '') + Object.keys(COLORS).map(k => '<button data-c="' + k + '" class="' + (k === c ? 'on' : '') + '" aria-label="' + COLORS[k][1] + '"><i style="background:' + COLORS[k][0] + '"></i></button>').join('') + '</div>';
 function showSel() {
   const i = selInfo(), b = $('#selbar'); if (!i.text) return; hideWord(); const one = i.text.split(' ').length <= 2;
-  b.innerHTML = dots(P.color) + '<div class="acts">' + (one ? '<button data-a="def">' + ic('dict') + 'Significado</button>' : '') + (R.doc.lang !== 'es' && !selEs() ? '<button data-a="tr">' + ic('lang') + 'Traducir</button>' : '') + '<button data-a="note">' + ic('notes') + 'Nota</button><button data-a="voz">' + ic('voice') + 'Leer</button><button data-a="copy">' + ic('copy') + 'Copiar</button><button data-a="ia">' + ic('ia') + 'Preguntar a la IA</button></div>';
+  b.innerHTML = dots(P.color) + '<div class="acts"><button data-a="sec">' + ic('folder') + 'Sección</button>' + (one ? '<button data-a="def">' + ic('dict') + 'Significado</button>' : '') + (R.doc.lang !== 'es' && !selEs() ? '<button data-a="tr">' + ic('lang') + 'Traducir</button>' : '') + '<button data-a="note">' + ic('notes') + 'Nota</button><button data-a="voz">' + ic('voice') + 'Leer</button><button data-a="copy">' + ic('copy') + 'Copiar</button><button data-a="ia">' + ic('ia') + 'Preguntar a la IA</button></div>';
   b.hidden = false; const h = b.offsetHeight, H = stage.clientHeight, y = i.rect.top - h - 18; b.style.top = (y > 8 && !WEB ? y : i.rect.bottom + 44 + h < H ? i.rect.bottom + 44 : WEB && y > 56 ? y - 46 : Math.max(8, H - h - 40)) + 'px';
   b.onclick = e => {
     const t = e.target.closest('button'); if (!t) return; if (hasSel()) snapSel(); const x = hasSel() ? selInfo() : i;
     if (t.dataset.c) { P.color = t.dataset.c; save('prefs'); addMark(x, t.dataset.c); }
+    else if (t.dataset.a === 'sec') { endSel(); return saveSec(x); }
     else if (t.dataset.a === 'ia') { endSel(); return askAI(x.text, x.page); }
     else if (t.dataset.a === 'tr') { endSel(); return trText(x.text, x); }
     else if (t.dataset.a === 'note') { const m = addMark(x, P.color); editMark(m); } else if (t.dataset.a === 'copy') { copyText(x.text); }
@@ -324,8 +326,19 @@ function addMark(x, color) {
 const inSec = (m, id) => (m.sec || []).includes(id);
 function newSec(n) { n = String(n || '').trim().replace(/\s+/g, ' ').slice(0, 60); if (!n) return null; let s = S.secs.find(x => plain(x.name) === plain(n)); if (!s) { s = { id: uid(), name: n, ts: Date.now() }; S.secs.push(s); S.secs.sort((a, b) => plain(a.name).localeCompare(plain(b.name), 'es')); save('secs'); } return s; }
 function togSec(ms, id, on) { const v = on !== undefined ? on : !ms.every(m => inSec(m, id)); for (const m of ms) { m.sec = (m.sec || []).filter(x => x !== id); if (v) m.sec.push(id); } save('marks'); return v; }
+/* Guardar la cita elegida directamente en una sección; el color es opcional */
+function saveSec(x) {
+  const old = S.marks.find(m => m.book === R.book.id && m.text === x.text && m.page === x.page); let c = old ? old.color : P.scol || '';
+  const el = Sheet.open('<h3>Guardar en una sección</h3><p class="dim cite">' + esc(x.text) + '</p><span class="lb">Color, si quieres</span>' + dots(c, 1) + '<span class="lb">' + (S.secs.length ? 'Toca la sección donde va' : 'Crea tu primera sección') + '</span><div class="menu" id="ss-l">' + S.secs.map(s => { const n = S.marks.filter(m => inSec(m, s.id)).length; return '<button data-s="' + s.id + '">' + ic('folder') + '<span>' + esc(s.name) + '</span><small class="dim">' + (old && inSec(old, s.id) ? 'Ya está aquí' : n || '') + '</small></button>'; }).join('') + '</div><div style="display:flex;gap:10px;margin-top:14px"><input class="fld" id="ss-n" placeholder="Nueva sección, por ejemplo: El ego" maxlength="60" autocomplete="off"><button class="btn gold" data-add>Crear</button></div>');
+  const put = s => {
+    if (!s) return $('#ss-n').focus(); const b4 = old && { color: old.color, sec: (old.sec || []).slice() }; Sheet.close(); $('#toast').hidden = true; if (P.scol !== c) { P.scol = c; save('prefs'); }
+    const m = addMark(x, c); togSec([m], s.id, true); toast('Guardado en «' + s.name + '»', 'Deshacer', () => { if (b4) Object.assign(m, b4); else S.marks = S.marks.filter(k => k !== m); save('marks'); HL.apply(); });
+  };
+  $('#ss-n').onkeydown = e => { if (e.key === 'Enter') put(newSec(e.target.value)); };
+  el.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.c !== undefined) { c = b.dataset.c; el.querySelectorAll('.dots button').forEach(k => k.classList.toggle('on', k === b)); } else if (b.dataset.s) put(S.secs.find(s => s.id === b.dataset.s)); else if ('add' in b.dataset) put(newSec($('#ss-n').value)); };
+}
 function editMark(m) {
-  const el = Sheet.open('<h3>Texto guardado</h3><p class="dim" style="font:400 17px/1.5 var(--read);max-height:22vh;overflow:auto">' + esc(m.text) + '</p>' + '<span class="lb">Color</span>' + dots(m.color) + (m.es ? '<p class="trone">' + esc(m.es) + '</p>' : '') + '<span class="lb">Secciones</span><div class="fonts" id="mk-s"></div><label class="lb" for="mk-n">Tu nota</label><textarea class="fld" id="mk-n" rows="3" placeholder="Escribe lo que quieras recordar">' + esc(m.note) + '</textarea><div class="row2"><button class="btn" data-d>' + ic('trash') + 'Eliminar</button><button class="btn gold" data-ok>Listo</button></div>', '', () => { const t = $('#mk-n'); if (t && S.marks.includes(m)) { m.note = t.value.trim(); save('marks'); } if (R.open) HL.apply(); else render(); });
+  const el = Sheet.open('<h3>Texto guardado</h3><p class="dim" style="font:400 17px/1.5 var(--read);max-height:22vh;overflow:auto">' + esc(m.text) + '</p>' + '<span class="lb">Color</span>' + dots(m.color, 1) + (m.es ? '<p class="trone">' + esc(m.es) + '</p>' : '') + '<span class="lb">Secciones</span><div class="fonts" id="mk-s"></div><label class="lb" for="mk-n">Tu nota</label><textarea class="fld" id="mk-n" rows="3" placeholder="Escribe lo que quieras recordar">' + esc(m.note) + '</textarea><div class="row2"><button class="btn" data-d>' + ic('trash') + 'Eliminar</button><button class="btn gold" data-ok>Listo</button></div>', '', () => { const t = $('#mk-n'); if (t && S.marks.includes(m)) { m.note = t.value.trim(); save('marks'); } if (R.open) HL.apply(); else render(); });
   el.querySelector('.dots').onclick = e => { const b = e.target.closest('button'); if (!b) return; m.color = b.dataset.c; save('marks'); el.querySelectorAll('.dots button').forEach(x => x.classList.toggle('on', x === b)); if (R.open) HL.apply(); };
   const ds = () => { $('#mk-s').innerHTML = S.secs.map(s => '<button data-s="' + s.id + '" class="' + (inSec(m, s.id) ? 'on' : '') + '">' + esc(s.name) + '</button>').join('') + '<button data-new>+ Nueva</button>'; }; ds();
   $('#mk-s').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.s) { togSec([m], b.dataset.s); return ds(); } b.outerHTML = '<input class="fld" id="mk-x" style="width:190px;min-height:44px;padding:8px 12px" placeholder="Nombre, por ejemplo: El ego">'; const i = $('#mk-x'); i.focus(); let done = 0; const f = () => { if (done) return; done = 1; const s = newSec(i.value); if (s && !inSec(m, s.id)) togSec([m], s.id); ds(); }; i.onkeydown = k => { if (k.key === 'Enter') f(); }; i.onblur = f; };
@@ -478,7 +491,7 @@ async function openToc() {
   let o = []; try { o = await R.doc.outline(); } catch (e) { /* sin índice */ } if (!run && $('#tc')) box.innerHTML = o.length ? o.map(x => item(esc(x.t), x.p, x.d)).join('') : '<p class="dim" style="padding:16px 0">Este libro no trae índice. Escribe una palabra o un número de página para saltar.</p>';
 }
 function openNotes() {
-  const m = S.marks.filter(x => x.book === R.book.id).sort((a, b) => a.page - b.page), el = Sheet.open('<h3>Textos de este libro</h3><div class="toc">' + (m.length ? m.map(x => '<button data-i="' + x.id + '"><span>' + x.page + '</span><i style="display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:10px;background:' + COLORS[x.color][0] + '"></i>' + esc(x.text.length > 160 ? x.text.slice(0, 160) + '…' : x.text) + (x.note ? '<br><small class="dim">' + esc(x.note) + '</small>' : '') + '</button>').join('') : '<p class="dim" style="padding:14px 0">Mantén presionado un texto y elige un color. Aquí verás todo lo que guardes de este libro.</p>') + '</div>');
+  const m = S.marks.filter(x => x.book === R.book.id).sort((a, b) => a.page - b.page), el = Sheet.open('<h3>Textos de este libro</h3><div class="toc">' + (m.length ? m.map(x => '<button data-i="' + x.id + '"><span>' + x.page + '</span><i style="display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:10px;background:' + colr(x)[0] + '"></i>' + esc(x.text.length > 160 ? x.text.slice(0, 160) + '…' : x.text) + (x.note ? '<br><small class="dim">' + esc(x.note) + '</small>' : '') + '</button>').join('') : '<p class="dim" style="padding:14px 0">Mantén presionado un texto y elige un color. Aquí verás todo lo que guardes de este libro.</p>') + '</div>');
   el.onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; const x = S.marks.find(k => k.id === b.dataset.i); Sheet.close(); setUI(false); goTo(x.page, nz(x.text).slice(0, 40)); };
 }
 
