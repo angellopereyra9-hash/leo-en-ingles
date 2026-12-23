@@ -137,6 +137,11 @@ const L = {
     if (q) { const ix = this.index(), hits = ix.all(q); let best = null, bd = 99; for (const i of hits) { const e = ix.nodes[ix.ni[i]].parentElement.closest('[data-p]'), dd = e ? Math.abs(+e.dataset.p - p + .3) : 50; if (dd < bd) { bd = dd; best = i; } } if (best !== null && bd < 4) return ix.range(best, best + q.length - 1); }
     return null;
   },
+  part(t) { // una cita que empieza en este tramo y termina en el siguiente, o al revés
+    if (t.length < 24) return null; const ix = this.index(), s = ix.s, a = t.slice(0, 16), z = t.slice(-16); if (s.length < 16) return null;
+    for (let i = s.lastIndexOf(a); i >= 0 && i > s.length - t.length; i = i ? s.lastIndexOf(a, i - 1) : -1) if (t.startsWith(s.slice(i))) return ix.range(i, s.length - 1);
+    for (let i = s.indexOf(z); i >= 0 && i + 16 < t.length; i = s.indexOf(z, i + 1)) if (t.endsWith(s.slice(0, i + 16))) return ix.range(0, i + 15); return null;
+  },
   async go(t, anim) {
     const c = Math.floor((clamp(t.p, 1, R.total) - 1) / CH);
     if (c !== this.c || t.force || !flow.firstChild || this.doc !== R.doc) { this.doc = R.doc; if (!await this.load(c)) return; }
@@ -264,7 +269,7 @@ const HL = {
     if (pre ? i + lo < m.ix.s.length * .7 : i > m.ix.s.length * .3) return null; return m.ix.range(i, i + lo - 1);
   },
   locate(p, text, hint) { // devuelve los rangos visibles para un texto que empieza en la página p
-    const t = nz(text); if (!t) return []; if (R.mode === 'libro') { const r = L.find(p, t); return r ? [r] : []; }
+    const t = nz(text); if (!t) return []; if (R.mode === 'libro') { const r = L.find(p, t) || L.part(t); return r ? [r] : []; }
     const out = []; for (const k of [p, p + 1]) { const m = V.on.get(k); if (!m || !m.ix) continue; const r = this.inPage(m, { t, h: hint }, k, p); if (r) { out.push(r); if (nz(r.toString()).length >= t.length) break; } } return out;
   },
   apply() {
@@ -278,7 +283,7 @@ const HL = {
 /* ---------- Selección ---------- */
 const hasSel = () => { const s = getSelection(); return s && !s.isCollapsed && s.rangeCount && stage.contains(s.anchorNode); };
 function cleanSel() { return getSelection().toString().replace(/([a-záéíóúñü])[-\u00ad]\s*\n\s*([a-záéíóúñü])/g, '$1$2').replace(/\s+/g, ' ').trim(); }
-let selT; document.addEventListener('selectionchange', () => { if (!R.open) return; clearTimeout(selT); selT = setTimeout(() => hasSel() ? showSel() : hideSel(), 220); });
+let selT; document.addEventListener('selectionchange', () => { if (!R.open) return; clearTimeout(selT); selT = setTimeout(() => { if (Grip.d || Grip.nav) return; if (hasSel()) showSel(); else if (Grip.sr && Date.now() - barT < 900) { try { getSelection().addRange(Grip.sr); } catch (e) { hideSel(); } } else hideSel(); }, 220); });
 function whole(r) { // completa las palabras cortadas en los extremos
   const o = document.createRange(), blk = n => (n.parentElement.closest('p,h2') || n.parentElement); let a = r.startContainer, i = r.startOffset, b = r.endContainer, j = r.endOffset;
   if (a.nodeType !== 3 || b.nodeType !== 3) return r; const step = (n, d) => { const w = document.createTreeWalker(blk(n), NodeFilter.SHOW_TEXT); w.currentNode = n; return d < 0 ? w.previousNode() : w.nextNode(); };
@@ -290,16 +295,20 @@ function snapSel() { const s = getSelection(); if (!s.rangeCount) return; const 
 function selInfo() {
   const s = getSelection(), r = s.getRangeAt(0), n = r.startContainer.nodeType === 3 ? r.startContainer.parentElement : r.startContainer, e = n.closest && n.closest('[data-p]'); let p = e ? +e.dataset.p : R.page, h = null;
   const root = R.mode === 'pdf' && e ? V.on.get(p) : null; if (root && root.ix) { const i = root.ix.nodes.indexOf(r.startContainer); if (i >= 0) { const k = root.ix.ni.indexOf(i); if (k >= 0) h = +(k / root.ix.s.length).toFixed(3); } }
-  return { text: cleanSel(), page: p, h, rect: r.getBoundingClientRect() };
+  const q = Grip.pre; let text = cleanSel(); if (q && r.startContainer === q.n && Math.abs(r.startOffset - q.o) < 2) { text = /[-\u00ad]$/.test(q.text) && /^\p{Ll}/u.test(text) ? q.text.slice(0, -1) + text : q.text + ' ' + text; p = q.page; h = q.h; }
+  return { text, page: p, h, rect: r.getBoundingClientRect() };
 }
 const colr = m => COLORS[m.color] || ['transparent', 'Sin color'];
 const dots = (c, none) => '<div class="dots">' + (none ? '<button data-c="" class="nc' + (c ? '' : ' on') + '" aria-label="Sin color"><i></i></button>' : '') + Object.keys(COLORS).map(k => '<button data-c="' + k + '" class="' + (k === c ? 'on' : '') + '" aria-label="' + COLORS[k][1] + '"><i style="background:' + COLORS[k][0] + '"></i></button>').join('') + '</div>';
-function showSel() {
-  const i = selInfo(), b = $('#selbar'); if (!i.text) return; hideWord(); const one = i.text.split(' ').length <= 2;
-  b.innerHTML = dots(P.color) + '<div class="acts"><button data-a="sec">' + ic('folder') + 'Sección</button>' + (one ? '<button data-a="def">' + ic('dict') + 'Significado</button>' : '') + (R.doc.lang !== 'es' && !selEs() ? '<button data-a="tr">' + ic('lang') + 'Traducir</button>' : '') + '<button data-a="note">' + ic('notes') + 'Nota</button><button data-a="voz">' + ic('voice') + 'Leer</button><button data-a="copy">' + ic('copy') + 'Copiar</button><button data-a="ia">' + ic('ia') + 'Preguntar a la IA</button></div>';
-  b.hidden = false; const h = b.offsetHeight, H = stage.clientHeight, y = i.rect.top - h - 18; b.style.top = (y > 8 && !WEB ? y : i.rect.bottom + 44 + h < H ? i.rect.bottom + 44 : WEB && y > 56 ? y - 46 : Math.max(8, H - h - 40)) + 'px';
+let barT = 0; $('#selbar').addEventListener('pointerdown', () => { barT = Date.now(); });
+function showSel(open) {
+  const i = selInfo(), b = $('#selbar'); if (!i.text) return; if (!$('#word').hidden) hideWord(); const one = i.text.split(' ').length <= 2;
+  Grip.sr = getSelection().getRangeAt(0).cloneRange(); const vis = !b.hidden, op = open === true || (vis && !b.classList.contains('min')); if (vis && b.dataset.k === i.text && open === undefined) return Grip.place(); b.dataset.k = i.text;
+  b.innerHTML = '<div class="stab"><button data-a="copy">' + ic('copy') + 'Copiar</button><button class="ar" data-x aria-label="Mostrar u ocultar opciones">' + ic('chev') + '</button><button data-a="sec">' + ic('folder') + 'Sección</button></div><div class="sb">' + dots(P.color) + '<div class="acts">' + (one ? '<button data-a="def">' + ic('dict') + 'Significado</button>' : '') + (R.doc.lang !== 'es' && !selEs() ? '<button data-a="tr">' + ic('lang') + 'Traducir</button>' : '') + '<button data-a="note">' + ic('notes') + 'Nota</button><button data-a="voz">' + ic('voice') + 'Leer</button><button data-a="ia">' + ic('ia') + 'Preguntar a la IA</button></div></div>';
+  b.hidden = false; b.classList.toggle('min', !op); Grip.place();
   b.onclick = e => {
-    const t = e.target.closest('button'); if (!t) return; if (hasSel()) snapSel(); const x = hasSel() ? selInfo() : i;
+    const t = e.target.closest('button'); if (!hasSel() && Grip.sr) { const s = getSelection(); s.removeAllRanges(); try { s.addRange(Grip.sr); } catch (x) { /* ya no está en pantalla */ } }
+    if (!t || 'x' in t.dataset) { if (t || b.classList.contains('min')) { b.classList.toggle('min'); Grip.place(); } return; } if (hasSel()) snapSel(); const x = hasSel() ? selInfo() : i;
     if (t.dataset.c) { P.color = t.dataset.c; save('prefs'); addMark(x, t.dataset.c); }
     else if (t.dataset.a === 'sec') { endSel(); return saveSec(x); }
     else if (t.dataset.a === 'ia') { endSel(); return askAI(x.text, x.page); }
@@ -314,8 +323,8 @@ function sentenceAt(r) { // frase completa alrededor de la palabra tocada
   const el = r.startContainer.parentElement.closest(R.mode === 'libro' ? 'p,h2' : '.textLayer'); let t = '', at = 0; const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); for (let n, pv; (n = w.nextNode()); pv = n) { if (R.mode === 'pdf' && pv && pv.parentElement !== n.parentElement) t = /[a-zà-ÿ]-$/.test(t) ? t.slice(0, -1) : t + ' '; if (n === r.startContainer) at = t.length + r.startOffset; t += n.data; }
   let a = at, b = at; while (a > 0 && !/[.!?…]\s/.test(t.slice(a - 2, a)) && at - a < 600) a--; while (b < t.length && !/[.!?…]/.test(t[b]) && b - at < 600) b++; return t.slice(a, b + 1).replace(/\uE000/g, '').replace(/\s+/g, ' ').trim();
 }
-function hideSel() { $('#selbar').hidden = true; }
-function endSel() { getSelection().removeAllRanges(); hideSel(); }
+function hideSel() { $('#selbar').hidden = true; Grip.hide(); }
+function endSel() { Grip.sr = null; getSelection().removeAllRanges(); hideSel(); }
 function copyText(t) { if (A) fire('copy', { text: t }); else if (navigator.clipboard) navigator.clipboard.writeText(t).catch(() => { }); toast('Texto copiado'); }
 function addMark(x, color) {
   const same = S.marks.find(m => m.book === R.book.id && m.text === x.text && m.page === x.page); if (same) { same.color = color; save('marks'); HL.apply(); return same; }
@@ -385,7 +394,7 @@ async function showWord(w, page, rect, range, lg) {
     if (a === 'ia') { const f = range ? sentenceAt(range) : ''; hideWord(); return askAI(w, page, f); }
     if (a === 'x') hideWord(); else if (a === 'say') Voz.once(w, lang); else if (a === 'rae') fire('url', { url: 'https://dle.rae.es/' + encodeURIComponent(key) });
     else if (a === 'here') { let from = null; if (range && R.mode === 'libro') { const n = range.startContainer.parentElement.closest('[data-p]'), ix = new Index(n), k = ix.ni.findIndex((v, i) => ix.nodes[v] === range.startContainer && ix.of[i] >= range.startOffset); from = ix.s.slice(k, k + 40); } hideWord(); Voz.start(page, from || w, true); }
-    else if (a === 'mark') { const r = range; hideWord(); if (r) { const s = getSelection(); s.removeAllRanges(); s.addRange(r); showSel(); } }
+    else if (a === 'mark') { const r = range; hideWord(); if (r) { const s = getSelection(); s.removeAllRanges(); s.addRange(r); showSel(true); } }
     else if (a === 'save') { const s = saved(); if (s) { S.words = S.words.filter(x => x !== s); } else { S.words.unshift({ id: uid(), w: key, lang, book: R.book.id, title: R.book.title, author: R.book.author, page, ts: Date.now(), def: [tw].concat(res ? res.defs.slice(0, 3).map(x => x.t) : []).filter(Boolean).join('\n'), base: res ? res.base || '' : '' }); } save('words'); draw(); }
   };
   draw(); if (lang !== 'es' && Tr.can(lang)) Tr.have(lang).then(async ok => { if (!ok || R.wt !== tk) return; try { const t = await Tr.text(key, lang); if (R.wt === tk && R.doc === d0 && t) { tw = t.replace(/[.]$/, ''); draw(); } } catch (e) { /* queda el diccionario */ } });
