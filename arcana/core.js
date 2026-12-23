@@ -40,6 +40,8 @@ const ICON = {
   folder: '<path d="M3.500 6h6l2 2.500h9V19h-17z"/>', dict: '<path d="M5 4.500h11.500A2.500 2.500 0 0 1 19 7v13H7.500A2.500 2.500 0 0 1 5 17.500zM5 17.500A2.500 2.500 0 0 1 7.500 15H19"/><path d="M9.500 11.500L12 6.500l2.500 5M10.400 9.800h3.200"/>',
   lang: '<path d="M3.500 6h9M8 4v2M11 6c-.8 4-3.500 7-7 8.500M5.500 9c1 2.300 3.300 4.500 6 5.500"/><path d="M12 20l4-10 4 10M13.300 17h5.400"/>',
   sort: '<path d="M4 7h12M4 12h8M4 17h4M17 11v8M14 16l3 3 3-3"/>', check: '<path d="M5 12.500l4.500 4.500L19 7.500"/>',
+  ia: '<path d="M12 3.500c.9 4.600 3.900 7.600 8.500 8.500-4.600.900-7.600 3.900-8.500 8.500-.9-4.600-3.900-7.600-8.500-8.500 4.600-.9 7.600-3.900 8.500-8.500z"/>',
+  move: '<path d="M3.500 12h17M7 8.500L3.500 12 7 15.500M17 8.500l3.500 3.500-3.500 3.500"/>',
   image: '<rect x="3.500" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.800"/><path d="M4 17l5-5 4 4 3-3 4 4"/>'
 };
 const ic = n => '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[n] + '</svg>';
@@ -91,7 +93,7 @@ const S = {
   prefs: Object.assign({
     sort: 'az', order: [], mode: 'libro', dir: 'v', zoom: 1,
     fs: 21, font: 'lit', lh: 1.6, mg: 7, just: true, weight: 400, ls: 0, bionic: false,
-    theme: 'noche', bg: '#12101A', fg: '#EFE5D2',
+    theme: 'leo', bg: '#000000', fg: '#F3E3C8', sang: false, bo: {},
     tone: 'original', tint: '#F3E3C0', contrast: 1, bright: -1, warm: 0, ruler: false,
     orient: 'auto', anim: true, speed: 30, wpm: 280, tapword: true, color: 'oro', rate: 1, voice: ''
   }, Native.load('prefs', {}))

@@ -72,7 +72,7 @@ function splitSent(list) {
   return out.filter(s => /[\p{L}\d]/u.test(s));
 }
 function joinTxt(a, b) {
-  if (/[-\u00ad\u2010]$/.test(a) && /^[a-záéíóúñü]/.test(b)) return a.slice(0, -1) + b;
+  if (/[-\u00ad\u2010\u00ac]$/.test(a) && /^\p{Ll}/u.test(b)) return a.slice(0, -1) + b;
   return a.replace(/\s+$/, '') + ' ' + b;
 }
 

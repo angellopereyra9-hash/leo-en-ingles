@@ -1,0 +1,14 @@
+'use strict';
+/* Preguntar a la IA por una palabra o un pasaje. Google responde directo; Gemini no acepta la pregunta en el enlace, así que se copia */
+function askAI(t, page, ctx) {
+  t = t.replace(/\s+/g, ' ').trim(); const b = R.book, one = t.split(' ').length <= 3, src = '«' + b.title + '», de ' + b.author, cut = (s, n) => s.length > n ? s.slice(0, n).replace(/\s\S*$/, '') + '…' : s;
+  const Q = one ? [['Significado', '¿Qué significa «' + t + '» en el libro ' + src + '?' + (ctx && nz(ctx) !== nz(t) ? ' Aparece en esta frase: «' + cut(ctx, 500) + '».' : '') + ' Explícalo en español, claro y breve.'], ['Origen', '¿Cuál es el origen y la historia de la palabra «' + t + '»? Incluye su sentido filosófico o esotérico si lo tiene. Responde en español.']]
+    : [['Explicar', 'Explícame en español, con palabras sencillas, este pasaje de ' + src + ': «' + cut(t, 1300) + '»'], ['Resumir', 'Resume en español, en pocas ideas, este pasaje de ' + src + ': «' + cut(t, 1300) + '»'], ['Contexto', '¿Qué contexto histórico, filosófico o simbólico tiene este pasaje de ' + src + '? Responde en español: «' + cut(t, 1300) + '»']];
+  $('#toast').hidden = true; const el = Sheet.open('<h3>Preguntar a la IA</h3><div class="fonts" id="ai-k" style="margin:10px 0 12px">' + Q.map((q, i) => '<button data-q="' + i + '" class="' + (i ? '' : 'on') + '">' + q[0] + '</button>').join('') + '</div><textarea class="fld" id="ai-t" rows="5" aria-label="Tu pregunta">' + esc(Q[0][1]) + '</textarea><div class="menu" style="margin-top:12px"><a class="lk" data-w="g" target="_blank" rel="noopener">' + ic('search') + '<span>Buscar con la IA de Google<br><small class="dim">Muestra la respuesta directamente</small></span></a><a class="lk" data-w="m" target="_blank" rel="noopener">' + ic('ia') + '<span>Abrir en Gemini<br><small class="dim">Tu pregunta queda copiada: mantén presionado y elige Pegar</small></span></a><button data-sh>' + ic('share') + '<span>Enviar la pregunta a otra app</span></button></div>');
+  const q = () => $('#ai-t').value.trim(), up = () => { el.querySelector('[data-w=g]').href = 'https://www.google.com/search?udm=50&hl=es&q=' + encodeURIComponent(q()); el.querySelector('[data-w=m]').href = 'https://gemini.google.com/app'; }; up(); $('#ai-t').oninput = up;
+  el.onclick = e => {
+    const k = e.target.closest('[data-q]'), a = e.target.closest('[data-w]'); if (k) { el.querySelectorAll('[data-q]').forEach(x => x.classList.toggle('on', x === k)); $('#ai-t').value = Q[+k.dataset.q][1]; return up(); }
+    if (e.target.closest('[data-sh]') && q()) { fire('share', { text: q() }); return; }
+    if (!a) return; if (!q()) { e.preventDefault(); return; } if (a.dataset.w === 'm') copyText(q()); if (!WEB) { e.preventDefault(); fire('url', { url: a.href }); } setTimeout(() => Sheet.close(), 50); if (a.dataset.w === 'm') toast('Pregunta copiada. Pégala en Gemini');
+  };
+}

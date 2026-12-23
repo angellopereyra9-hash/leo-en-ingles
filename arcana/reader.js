@@ -1,12 +1,13 @@
 'use strict';
 /* Lector: vista Libro (texto ajustable) y vista PDF (páginas originales) */
 const R = { open: false, book: null, doc: null, mode: 'libro', page: 1, q: '' };
-const P = S.prefs; let CH = 6; // páginas por bloque (1 cuando se lee traducido)
+const P = S.prefs; if (!P.v13) { P.v13 = 1; P.theme = 'leo'; P.bg = '#000000'; P.fg = '#F3E3C8'; save('prefs'); } // el color de Leo en inglés queda puesto una vez
+let CH = 6; // páginas por bloque (1 cuando se lee traducido)
 R.tr = 'no';
 /* Frases que se leen en voz alta: las del original o las traducidas */
 const spoken = async p => R.tr !== 'no' && R.mode === 'libro' ? splitSent((await Tr.page(p)).map(b => b.es).filter(Boolean)) : R.doc.scan && !R.doc.ocr ? Voz.scanText(p) : R.doc.sentences(p);
 const spLang = () => R.tr !== 'no' && R.mode === 'libro' ? 'es' : R.doc.lang;
-const THEMES = { noche: ['Noche', '#12101A', '#EFE5D2'], negro: ['Negro', '#000000', '#D9CDB8'], sepia: ['Sepia', '#F1E3C6', '#3A2A18'], blanco: ['Blanco', '#FFFFFF', '#1A1820'], verde: ['Bosque', '#16241D', '#DDE8D6'], gris: ['Niebla', '#D8D7DE', '#24222C'] };
+const THEMES = { leo: ['Leo', '#000000', '#F3E3C8'], noche: ['Noche', '#12101A', '#EFE5D2'], negro: ['Negro', '#000000', '#D9CDB8'], sepia: ['Sepia', '#F1E3C6', '#3A2A18'], blanco: ['Blanco', '#FFFFFF', '#1A1820'], verde: ['Bosque', '#16241D', '#DDE8D6'], gris: ['Niebla', '#D8D7DE', '#24222C'] };
 const TONES = { original: ['Original', '#FFFFFF', '#222'], bn: ['B y N', 'linear-gradient(90deg,#fff 50%,#777 50%)', '#000'], sepia: ['Sepia', '#F0DFBC', '#3A2A18'], noche: ['Noche', '#15131C', '#EEE'], color: ['Mi color', '', '#222'] };
 const FONTS = { lit: ['Literata', "'Lit',Georgia,serif"], nun: ['Nunito', "'Nun',sans-serif"], atk: ['Alta legibilidad', "'Atk',sans-serif"], ser: ['Clásica', "'Noto Serif','Times New Roman',serif"] };
 const SAFE = { t: 0, b: 0, up() { const c = getComputedStyle(document.documentElement); this.t = parseFloat(c.getPropertyValue('--sat')) || 0; this.b = parseFloat(c.getPropertyValue('--sab')) || 0; if (WEB) { const d = document.createElement('div'); d.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)'; document.body.append(d); const x = getComputedStyle(d); this.t = parseFloat(x.paddingTop) || 0; this.b = Math.min(16, parseFloat(x.paddingBottom) || 0); d.remove(); } } };
@@ -17,7 +18,7 @@ const busy = m => { $('#busy').hidden = !m; if (m) $('#busy span').textContent =
 async function openBook(id, at) {
   const b = BYID[id]; if (!b || R.loading) return; R.loading = true;
   const tk = R.tk = (R.tk || 0) + 1;
-  document.body.classList.add('reading'); reader.hidden = false; reader.className = ''; R.open = true; R.book = b; R.doc = null; flow.innerHTML = ''; pdfEl.innerHTML = '';
+  $('#toast').hidden = true; document.body.classList.add('reading'); reader.hidden = false; reader.className = ''; R.open = true; R.book = b; R.doc = null; flow.innerHTML = ''; pdfEl.innerHTML = '';
   libro.hidden = false; pdfEl.hidden = true; $('#pill').textContent = ''; applyStyle(); fire('reading', { on: true }); applyDevice();
   busy('Abriendo el libro…');
   try {
@@ -64,7 +65,7 @@ async function setMode(m) {
 /* ---------- Estilo ---------- */
 function applyStyle() {
   const t = P.theme === 'mio' ? ['', P.bg, P.fg] : THEMES[P.theme] || THEMES.noche, r = reader.style;
-  r.setProperty('--bg', t[1]); r.setProperty('--fg', t[2]); r.setProperty('--fs', P.fs + 'px'); r.setProperty('--lh', P.lh); r.setProperty('--rf', FONTS[P.font][1]); r.setProperty('--fw', P.weight); r.setProperty('--ls', P.ls + 'em'); r.setProperty('--al', P.just ? 'justify' : 'left');
+  r.setProperty('--bg', t[1]); r.setProperty('--fg', t[2]); r.setProperty('--fs', P.fs + 'px'); r.setProperty('--lh', P.lh); r.setProperty('--rf', FONTS[P.font][1]); r.setProperty('--fw', P.weight); r.setProperty('--ls', P.ls + 'em'); r.setProperty('--al', P.just ? 'justify' : 'left'); r.setProperty('--ti', P.sang ? '1.3em' : '0'); r.setProperty('--pm', P.sang ? '.5em' : '.85em');
   const c = P.contrast, f = { original: '', bn: 'grayscale(1)', sepia: '', noche: 'invert(1) hue-rotate(180deg)', color: '' }[P.tone];
   r.setProperty('--pf', (f + (c !== 1 ? ' contrast(' + c + ')' : '')).trim() || 'none'); r.setProperty('--tint', P.tone === 'sepia' ? '#F0DFBC' : P.tint);
   libro.style.filter = c !== 1 ? 'contrast(' + c + ')' : '';
@@ -294,11 +295,12 @@ function selInfo() {
 const dots = c => '<div class="dots">' + Object.keys(COLORS).map(k => '<button data-c="' + k + '" class="' + (k === c ? 'on' : '') + '" aria-label="' + COLORS[k][1] + '"><i style="background:' + COLORS[k][0] + '"></i></button>').join('') + '</div>';
 function showSel() {
   const i = selInfo(), b = $('#selbar'); if (!i.text) return; hideWord(); const one = i.text.split(' ').length <= 2;
-  b.innerHTML = dots(P.color) + '<div class="acts">' + (one ? '<button data-a="def">' + ic('dict') + 'Significado</button>' : '') + (R.doc.lang !== 'es' && !selEs() ? '<button data-a="tr">' + ic('lang') + 'Traducir</button>' : '') + '<button data-a="note">' + ic('notes') + 'Nota</button><button data-a="voz">' + ic('voice') + 'Leer</button><button data-a="copy">' + ic('copy') + 'Copiar</button></div>';
+  b.innerHTML = dots(P.color) + '<div class="acts">' + (one ? '<button data-a="def">' + ic('dict') + 'Significado</button>' : '') + (R.doc.lang !== 'es' && !selEs() ? '<button data-a="tr">' + ic('lang') + 'Traducir</button>' : '') + '<button data-a="note">' + ic('notes') + 'Nota</button><button data-a="voz">' + ic('voice') + 'Leer</button><button data-a="copy">' + ic('copy') + 'Copiar</button><button data-a="ia">' + ic('ia') + 'Preguntar a la IA</button></div>';
   b.hidden = false; const h = b.offsetHeight, H = stage.clientHeight, y = i.rect.top - h - 18; b.style.top = (y > 8 && !WEB ? y : i.rect.bottom + 44 + h < H ? i.rect.bottom + 44 : WEB && y > 56 ? y - 46 : Math.max(8, H - h - 40)) + 'px';
   b.onclick = e => {
     const t = e.target.closest('button'); if (!t) return; if (hasSel()) snapSel(); const x = hasSel() ? selInfo() : i;
     if (t.dataset.c) { P.color = t.dataset.c; save('prefs'); addMark(x, t.dataset.c); }
+    else if (t.dataset.a === 'ia') { endSel(); return askAI(x.text, x.page); }
     else if (t.dataset.a === 'tr') { endSel(); return trText(x.text, x); }
     else if (t.dataset.a === 'note') { const m = addMark(x, P.color); editMark(m); } else if (t.dataset.a === 'copy') { copyText(x.text); }
     else if (t.dataset.a === 'def') { const r = x.rect; const lg = selEs() ? 'es' : R.doc.lang; endSel(); showWord(x.text, x.page, r, null, lg); return; } else if (t.dataset.a === 'voz') { endSel(); Voz.start(x.page, x.text); return; }
@@ -361,12 +363,13 @@ async function showWord(w, page, rect, range, lg) {
     else if (!d.length && tw) h += '';
     else if (!d.length) h += '<p class="d dim">' + (res.offline ? 'Necesitas internet para buscar esta palabra por primera vez. Si la guardas, su significado se completará cuando vuelvas a tener conexión.' : 'No encontré esta palabra en el diccionario. Prueba buscándola en la RAE.') + '</p>';
     else { if (res.base) h += '<p class="s">De <b>' + esc(res.base) + '</b></p>'; let k = ''; for (const x of d) { if (x.k && x.k !== k) { k = x.k; h += '<p class="k">' + esc(k) + '</p>'; } h += '<p class="d">' + esc(x.t) + '</p>' + (x.syn ? '<p class="s">Sinónimos: ' + esc(x.syn) + '</p>' : ''); } }
-    h += '</div><div class="acts"><button data-a="save" class="' + (saved() ? 'on' : '') + '">' + ic('saved') + (saved() ? 'Palabra guardada' : 'Guardar palabra') + '</button><button data-a="mark">' + ic('notes') + 'Marcar</button><button data-a="here">' + ic('play') + 'Leer desde aquí</button>' + (lang === 'es' ? '<button data-a="rae">' + ic('dict') + 'RAE</button>' : '<button data-a="frase">' + ic('lang') + 'Traducir la frase</button>') + '</div>'; el.innerHTML = h;
+    h += '</div><div class="acts"><button data-a="save" class="' + (saved() ? 'on' : '') + '">' + ic('saved') + (saved() ? 'Palabra guardada' : 'Guardar palabra') + '</button><button data-a="mark">' + ic('notes') + 'Marcar</button><button data-a="here">' + ic('play') + 'Leer desde aquí</button>' + (lang === 'es' ? '<button data-a="rae">' + ic('dict') + 'RAE</button>' : '<button data-a="frase">' + ic('lang') + 'Traducir la frase</button>') + '<button data-a="ia">' + ic('ia') + 'Preguntar a la IA</button></div>'; el.innerHTML = h;
     el.hidden = false; const H = stage.clientHeight, hh = el.offsetHeight, below = rect.bottom + 14 + hh < H - 8; if (below) { el.style.top = rect.bottom + 14 + 'px'; el.style.bottom = 'auto'; } else if (rect.top - 14 - hh > 8) { el.style.top = 'auto'; el.style.bottom = H - rect.top + 14 + 'px'; } else { el.style.top = rect.top > H / 2 ? '10px' : 'auto'; el.style.bottom = rect.top > H / 2 ? 'auto' : '10px'; }
   };
   el.onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const a = b.dataset.a;
     if (a === 'frase') { const f = range ? sentenceAt(range) : w; hideWord(); return trText(f, { text: f, page, h: null }); }
+    if (a === 'ia') { const f = range ? sentenceAt(range) : ''; hideWord(); return askAI(w, page, f); }
     if (a === 'x') hideWord(); else if (a === 'say') Voz.once(w, lang); else if (a === 'rae') fire('url', { url: 'https://dle.rae.es/' + encodeURIComponent(key) });
     else if (a === 'here') { let from = null; if (range && R.mode === 'libro') { const n = range.startContainer.parentElement.closest('[data-p]'), ix = new Index(n), k = ix.ni.findIndex((v, i) => ix.nodes[v] === range.startContainer && ix.of[i] >= range.startOffset); from = ix.s.slice(k, k + 40); } hideWord(); Voz.start(page, from || w, true); }
     else if (a === 'mark') { const r = range; hideWord(); if (r) { const s = getSelection(); s.removeAllRanges(); s.addRange(r); showSel(); } }
@@ -490,7 +493,7 @@ function openSettings() {
   if (setTab === 'texto') {
     h += rng('fs', 'Tamaño', 14, 44, 1, fm.fs) + '<div class="opt"><span>Letra</span><div class="fonts">' + Object.keys(FONTS).map(k => '<button data-f="' + k + '" class="' + (P.font === k ? 'on' : '') + '" style="font-family:' + FONTS[k][1].replace(/"/g, '') + '">' + FONTS[k][0] + '</button>').join('') + '</div></div>' + rng('lh', 'Interlineado', 1.2, 2.4, .05, fm.lh) + rng('mg', 'Márgenes', 3, 18, 1, fm.mg);
     h += '<span class="lb">Color de la página</span><div class="sws">' + Object.keys(THEMES).map(k => '<button data-th="' + k + '" class="' + (P.theme === k ? 'on' : '') + '"><i style="background:' + THEMES[k][1] + ';color:' + THEMES[k][2] + '">Aa</i>' + THEMES[k][0] + '</button>').join('') + '<label class="' + (P.theme === 'mio' ? 'on' : '') + '"><i style="background:' + P.bg + ';color:' + P.fg + '">Aa</i>Fondo<input type="color" data-col="bg" value="' + P.bg + '"></label><label class="' + (P.theme === 'mio' ? 'on' : '') + '"><i style="background:' + P.fg + ';color:' + P.bg + '">A</i>Letra<input type="color" data-col="fg" value="' + P.fg + '"></label></div><div style="height:10px"></div>';
-    h += tog('bionic', 'Lectura biónica (primeras letras en negrita)') + tog('just', 'Texto cuadrado (justificado)'); if (R.doc.scan && R.doc.hasText) h += '<div class="opt" data-ocr><span style="width:auto">Usar el texto reconocido del escaneo</span><button class="tog ' + (R.doc.ocr ? 'on' : '') + '" role="switch"></button></div>';
+    h += tog('bionic', 'Lectura biónica (primeras letras en negrita)') + tog('just', 'Texto cuadrado (justificado)') + tog('sang', 'Sangría en la primera línea de cada párrafo'); if (R.doc.scan && R.doc.hasText) h += '<div class="opt" data-ocr><span style="width:auto">Usar el texto reconocido del escaneo</span><button class="tog ' + (R.doc.ocr ? 'on' : '') + '" role="switch"></button></div>';
   } else if (setTab === 'pagina') {
     h += '<div class="opt"><span>Pasar páginas</span><div class="fonts"><button data-dir="v" class="' + (P.dir === 'v' ? 'on' : '') + '">Hacia abajo</button><button data-dir="h" class="' + (P.dir === 'h' ? 'on' : '') + '">De lado</button></div></div><div class="opt"><span>Zoom</span><div><button class="step" data-z="-">−</button><output style="text-align:center;flex:1">' + Math.round(P.zoom * 100) + ' %</output><button class="step" data-z="+">+</button><button class="btn" data-z="0" style="min-height:42px;padding:0 14px">Ajustar</button></div></div>';
     h += '<span class="lb">Color de la página</span><div class="sws">' + Object.keys(TONES).map(k => { const c = k === 'color' ? P.tint : TONES[k][1], i = '<i style="background:' + c + ';color:' + TONES[k][2] + '">Aa</i>' + TONES[k][0]; return k === 'color' ? '<label class="' + (P.tone === k ? 'on' : '') + '">' + i + '<input type="color" data-col="tint" value="' + P.tint + '"></label>' : '<button data-to="' + k + '" class="' + (P.tone === k ? 'on' : '') + '">' + i + '</button>'; }).join('') + '</div><p class="dim" style="font-size:14px;margin-top:12px">Original muestra el libro tal como es, con sus colores y dibujos.</p>';
@@ -501,7 +504,7 @@ function openSettings() {
   el.onchange = e => { if (e.target.dataset.col) openSettings(); };
   el.onclick = async e => {
     const t = e.target.closest('button,[data-t],[data-ocr]'); if (!t) return; const row = t.closest('[data-t]'), y = el.scrollTop; const again = () => { openSettings(); $('#sheet-in').scrollTop = y; };
-    if (row) { const k = row.dataset.t; P[k] = !P[k]; save('prefs'); applyStyle(); again(); if (k === 'bionic' || k === 'just') relayout(); return; }
+    if (row) { const k = row.dataset.t; P[k] = !P[k]; save('prefs'); applyStyle(); again(); if (k === 'bionic' || k === 'just' || k === 'sang') relayout(); return; }
     if (t.closest('[data-ocr]')) { R.doc.ocr = !R.doc.ocr; R.doc.reset(); S.prog[R.book.id].ocr = R.doc.ocr; save('prog'); again(); return relayout(); }
     const d = t.dataset; if (d.tab) { setTab = d.tab; return openSettings(); }
     if (d.f) { P.font = d.f; relayout(); } else if (d.th) { P.theme = d.th; P.bg = THEMES[d.th][1]; P.fg = THEMES[d.th][2]; } else if (d.to) P.tone = d.to; else if (d.dir) { const p = R.page; P.dir = d.dir; P.zoom = 1; await V.open(p); } else if (d.z) { V.zoom(d.z === '0' ? 1 : P.zoom * (d.z === '+' ? 1.2 : 1 / 1.2)); } else if (d.or) { P.orient = d.or; fire('orient', { v: d.or }); } else if (d.go) { Sheet.close(); return d.go === 'auto' ? Auto.start() : openRsvp(); } else return;

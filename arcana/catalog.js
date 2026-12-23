@@ -91,6 +91,7 @@ function rebuild() {
 function groups(key) {
   const m = new Map();
   for (const b of BOOKS) { if (!m.has(b[key])) m.set(b[key], []); m.get(b[key]).push(b); }
+  if (key === 'author') for (const [n, l] of m) { const o = (S.prefs.bo || {})[n]; if (o) { const i = b => { const k = o.indexOf(b.id); return k < 0 ? 1e6 : k; }; m.set(n, l.map((b, k) => [b, k]).sort((x, y) => i(x[0]) - i(y[0]) || x[1] - y[1]).map(x => x[0])); } }
   return m;
 }
 function orderedAuthors() {

@@ -1,10 +1,12 @@
 'use strict';
 /* Traductor sin conexión (modelos de Firefox). Trabaja en segundo plano y recuerda lo traducido de cada libro */
 const TRL = { fr: 'francés', en: 'inglés', it: 'italiano', pt: 'portugués' };
-const WK = `let x={},T={};onmessage=e=>{const m=e.data;try{let r=null;
+/* Letras que el modelo no conoce salen como bytes sueltos (<0xC3><0xA8> es «è»): se vuelven a armar */
+const unByte = s => s.replace(/(?:<0x[0-9A-F]{2}>)+/g, h => new TextDecoder().decode(Uint8Array.from(h.match(/[0-9A-F]{2}(?=>)/g), b => parseInt(b, 16)))).replace(/\uFFFD/g, '');
+const WK = `const U=${unByte};let x={},T={};onmessage=e=>{const m=e.data;try{let r=null;
 if(m.t==='init'){new Function('exports','require','__dirname',m.js)(x,()=>({readFileSync:()=>new Uint8Array(m.wasm)}),'')}
 else if(m.t==='load'){if(!T[m.pair]){const f={};for(const k in m.files)f[k]=x.verifyAndDecompress(new Uint8Array(m.files[k]),m.hash[k]);const s=f.vocab||f.srcvocab;T[m.pair]=new x.Translator(f.model,s,f.trgvocab||s,f.lex||null)}}
-else r=m.text.split('\\n').map(p=>{for(const c of m.chain)p=p.trim()?T[c].translate_long(p):p;return p}).join('\\n');
+else r=m.text.split('\\n').map(p=>{for(const c of m.chain)p=p.trim()?U(T[c].translate_long(p)):p;return p}).join('\\n');
 postMessage({id:m.id,r})}catch(err){postMessage({id:m.id,e:String(err&&err.message||err)})}}`;
 const Tr = {
   w: null, n: 0, cb: {}, ok: {}, mem: null, book: null, dirty: 0,
@@ -29,7 +31,7 @@ const Tr = {
   },
   off() { if (this.w) this.w.terminate(); this.w = null; this.ok = {}; this.cb = {}; },
   key(s) { const t = nz(s); let h = 5381, g = 52711; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); h = (h * 33 ^ c) >>> 0; g = (g * 31 + c) >>> 0; } return h.toString(36) + g.toString(36); },
-  store() { if (this.book !== R.book.id) { this.flush(); this.book = R.book.id; this.mem = Native.load('tr-' + this.book, {}); } return this.mem; },
+  store() { if (this.book !== R.book.id) { this.flush(); this.book = R.book.id; this.mem = Native.load('tr-' + this.book, {}); for (const k in this.mem) if (/0x[0-9A-F]{2}/.test(this.mem[k])) { delete this.mem[k]; this.dirty = 1; } } return this.mem; },
   flush() { if (this.dirty && this.book) { clearTimeout(this.tm); Native.save('tr-' + this.book, this.mem); this.dirty = 0; } },
   async text(s, l) {
     s = s.replace(/\uE000/g, '').trim(); if (!/\p{L}/u.test(s)) return s; const m = this.store(), id = this.book, k = this.key(s); if (m[k]) return m[k];
@@ -37,7 +39,7 @@ const Tr = {
     if (this.book === id) { m[k] = out; this.dirty = 1; clearTimeout(this.tm); this.tm = setTimeout(() => this.flush(), 3000); } return out;
   },
   /* Párrafos de una página, ya en español */
-  async page(p) { const o = []; for (const b of await R.doc.flow(p)) { if (!R.doc) return o; o.push(b.s && b.t !== 'fig' ? Object.assign({}, b, { es: await this.text(b.s, R.doc.lang) }) : b); } return o; }
+  async page(p) { const o = [], f = await R.doc.flow(p); for (const b of f) { if (!R.doc) return o; if (f.length > 1 && !$('#busy').hidden && /^Traduciendo/.test($('#busy').innerText.trim())) busy('Traduciendo la página… ' + Math.round(100 * o.length / f.length) + ' %'); o.push(b.s && b.t !== 'fig' ? Object.assign({}, b, { es: await this.text(b.s, R.doc.lang) }) : b); } return o; }
 };
 document.addEventListener('visibilitychange', () => { if (document.hidden) Tr.flush(); });
 Native.on('trprogress', d => { const t = 'Descargando el traductor, solo esta vez… ' + Math.round(100 * d.got / Math.max(1, d.total)) + ' %'; if (!$('#busy').hidden) busy(t); const e = $('#tr-st'); if (e) e.textContent = t; });
@@ -75,3 +77,5 @@ async function trText(t, x, color) {
   const el = Sheet.open('<h3>Traducción</h3><p class="dim" style="font:italic 400 16px/1.5 var(--read);max-height:20vh;overflow:auto">' + esc(t) + '</p><p id="tr-st" class="trone">Traduciendo…</p><div class="row2"><button class="btn" data-c hidden>' + ic('copy') + 'Copiar</button><button class="btn gold" data-g hidden>' + ic('saved') + 'Guardar los dos</button></div>');
   try { const r = await Tr.text(t, l); if (!$('#tr-st')) return; $('#tr-st').textContent = r; el.querySelectorAll('[hidden]').forEach(b => b.hidden = false); el.querySelector('[data-c]').onclick = () => copyText(r); el.querySelector('[data-g]').onclick = () => { Sheet.close(); const m = addMark(x, P.color); m.es = r; save('marks'); }; } catch (e) { if ($('#tr-st')) $('#tr-st').textContent = 'No se pudo traducir: ' + e.message; }
 }
+/* Repara lo que se guardó con el fallo de las letras con tilde */
+(() => { const f = s => { for (let i = 0; i < 4 && /0x[0-9A-F]{2}/.test(s); i++) s = unByte(s); return s; }; let a = 0, b = 0; for (const m of S.marks) if (m.es && /<0x/.test(m.es)) { m.es = f(m.es); a = 1; } for (const w of S.words) if (w.def && /<0x/.test(w.def)) { w.def = f(w.def); b = 1; } if (a) save('marks'); if (b) save('words'); })();
