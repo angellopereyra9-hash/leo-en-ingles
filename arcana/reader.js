@@ -264,7 +264,7 @@ pdfEl.addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); V.zo
 /* ---------- Marcas de color ---------- */
 const HL = {
   items: [], sup: !!(window.CSS && CSS.highlights && window.Highlight),
-  set(name, ranges) { if (this.sup) { if (ranges.length) CSS.highlights.set(name, new Highlight(...ranges)); else CSS.highlights.delete(name); } },
+  set(name, ranges) { if (this.sup) { if (ranges.length) { const h = new Highlight(...ranges); if (name === 'sel') h.priority = 9; CSS.highlights.set(name, h); } else CSS.highlights.delete(name); } },
   clear() { this.items = []; for (const c in COLORS) this.set(c, []); this.set('voz', []); this.set('palabra', []); },
   inPage(m, q, p, mp) { // en la vista PDF una frase puede seguir en la página siguiente
     const pick = (hits, hint) => hits.length < 2 || hint == null ? hits[0] : hits.reduce((a, b) => Math.abs(b / m.ix.s.length - hint) < Math.abs(a / m.ix.s.length - hint) ? b : a);

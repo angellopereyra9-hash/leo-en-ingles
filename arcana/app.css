@@ -191,7 +191,7 @@ input::placeholder,textarea::placeholder{color:var(--dusk)}
 .textLayer{position:absolute;text-align:initial;left:0;top:0;right:0;bottom:0;overflow:hidden;line-height:1;text-size-adjust:none;forced-color-adjust:none;-webkit-user-select:text;user-select:text}
 .textLayer span,.textLayer br{color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0 0}
 .textLayer span.markedContent{top:0;height:0}
-.textLayer ::selection,#libro ::selection{background:rgba(120,150,255,.42)}
+.textLayer ::selection,#libro ::selection{background:rgba(47,120,255,.55)}
 ::highlight(oro){background-color:rgba(242,193,78,.42)}::highlight(rosa){background-color:rgba(240,127,160,.42)}::highlight(verde){background-color:rgba(124,199,139,.42)}
 ::highlight(azul){background-color:rgba(111,177,238,.42)}::highlight(violeta){background-color:rgba(179,145,240,.46)}
 ::highlight(voz){background-color:rgba(255,150,70,.38)}::highlight(palabra){background-color:rgba(120,150,255,.5)}
@@ -238,8 +238,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 #reader.gripping #selbar{visibility:hidden}
 html.pick #libro{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .hd{position:absolute;z-index:4;width:44px;height:calc(var(--h) + 40px);margin:-20px 0 0 -22px;touch-action:none;-webkit-user-select:none;user-select:none}.hd[hidden]{display:none}
-.hd:before{content:'';position:absolute;left:21px;top:20px;width:2px;height:var(--h);background:var(--gold)}.hd:after{content:'';position:absolute;left:14px;width:16px;height:16px;border-radius:50%;background:var(--gold)}.ha:after{top:6px}.hb:after{bottom:6px}
-::highlight(sel){background-color:rgba(120,150,255,.45)}
+.hd:before{content:'';position:absolute;left:21px;top:20px;width:2px;height:var(--h);background:#3F8CFF}.hd:after{content:'';position:absolute;left:14px;width:16px;height:16px;border-radius:50%;background:#3F8CFF}.ha:after{top:6px}.hb:after{bottom:6px}
+::highlight(sel){background-color:rgba(47,120,255,.5)}#flow ::highlight(sel){background-color:#1F63D6;color:#fff}
 .dots{display:flex;gap:8px;justify-content:center}
 .dots button{width:46px;height:46px;border-radius:50%;display:grid;place-items:center}
 .dots button i{width:32px;height:32px;border-radius:50%;box-shadow:0 0 0 2px var(--ink2),0 0 0 3px transparent}
