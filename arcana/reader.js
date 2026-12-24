@@ -263,8 +263,24 @@ pdfEl.addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); V.zo
 
 /* ---------- Marcas de color ---------- */
 const HL = {
-  items: [], sup: !!(window.CSS && CSS.highlights && window.Highlight),
-  set(name, ranges) { if (this.sup) { if (ranges.length) { const h = new Highlight(...ranges); if (name === 'sel') h.priority = 9; CSS.highlights.set(name, h); } else CSS.highlights.delete(name); } },
+  items: [], rg: {}, el: {}, get dom() { return document.documentElement.classList.contains('web'); }, get sup() { return this.dom || !!(window.CSS && CSS.highlights && window.Highlight); },
+  /* Safari no pinta CSS.highlights: en la versión de iPhone el fondo se dibuja con cajas detrás de las letras */
+  draw(name) {
+    for (const e of this.el[name] || []) e.remove(); const out = this.el[name] = [], lib = R.mode === 'libro', box = new Map();
+    for (const r of this.rg[name] || []) {
+      if (!r.startContainer.isConnected) continue; const a = r.commonAncestorContainer, ns = []; if (a.nodeType === 3) ns.push(a); else { const w = document.createTreeWalker(a, NodeFilter.SHOW_TEXT); w.currentNode = r.startContainer.nodeType === 3 ? r.startContainer : a; let n = w.currentNode.nodeType === 3 ? w.currentNode : w.nextNode(); for (; n; n = w.nextNode()) { if (r.intersectsNode(n)) ns.push(n); else if (ns.length) break; } }
+      for (const n of ns) {
+        const k = document.createRange(); k.setStart(n, n === r.startContainer ? r.startOffset : 0); k.setEnd(n, n === r.endContainer ? r.endOffset : n.length); if (k.collapsed) continue;
+        const host = lib ? flow : n.parentElement.closest('.textLayer'); if (!host || !stage.contains(host)) continue; let b = box.get(host); if (!b) { const e = document.createElement('div'); e.className = 'hl h-' + name; b = { e, o: host.getBoundingClientRect(), l: null }; box.set(host, b); out.push(e); }
+        for (const q of k.getClientRects()) {
+          if (q.width < .5 || q.height < 2) continue; const x = q.left - b.o.left, y = q.top - b.o.top, l = b.l; if (l && Math.abs(l.y - y) < 3 && Math.abs(l.h - q.height) < 4 && x >= l.x && x - l.x - l.w < 14) { l.w = Math.max(l.w, x + q.width - l.x); l.i.style.width = lib ? l.w + 'px' : l.w / b.o.width * 100 + '%'; continue; }
+          const i = document.createElement('i'); i.style.cssText = lib ? 'left:' + x + 'px;top:' + y + 'px;width:' + q.width + 'px;height:' + q.height + 'px' : 'left:' + x / b.o.width * 100 + '%;top:' + y / b.o.height * 100 + '%;width:' + q.width / b.o.width * 100 + '%;height:' + q.height / b.o.height * 100 + '%'; b.e.append(i); b.l = { x, y, w: q.width, h: q.height, i };
+        }
+      }
+    }
+    for (const [host, b] of box) if (host === flow) { if (name === 'sel') flow.append(b.e); else { const s = flow.querySelector(':scope>.h-sel'); if (s) s.before(b.e); else flow.append(b.e); } } else host.before(b.e);
+  },
+  set(name, ranges) { if (this.dom) { this.rg[name] = ranges; this.draw(name); } else if (this.sup) { if (ranges.length) { const h = new Highlight(...ranges); if (name === 'sel') h.priority = 9; CSS.highlights.set(name, h); } else CSS.highlights.delete(name); } },
   clear() { this.items = []; for (const c in COLORS) this.set(c, []); this.set('voz', []); this.set('palabra', []); },
   inPage(m, q, p, mp) { // en la vista PDF una frase puede seguir en la página siguiente
     const pick = (hits, hint) => hits.length < 2 || hint == null ? hits[0] : hits.reduce((a, b) => Math.abs(b / m.ix.s.length - hint) < Math.abs(a / m.ix.s.length - hint) ? b : a);
@@ -281,7 +297,7 @@ const HL = {
   apply() {
     if (!R.doc) return; this.items = []; const by = {}; for (const c in COLORS) by[c] = [];
     for (const m of S.marks) { if (m.book !== R.book.id || !m.color) continue; if (R.mode === 'libro' ? Math.abs(m.page - R.page) > CH + 2 : ![m.page, m.page + 1].some(p => V.on.has(p))) continue; for (const r of this.locate(m.page, m.text, m.h)) { by[m.color].push(r); this.items.push({ m, r }); } }
-    for (const c in by) this.set(c, by[c]); Voz.mark();
+    for (const c in by) this.set(c, by[c]); if (this.dom && this.rg.sel && this.rg.sel.length) this.draw('sel'); Voz.mark();
   },
   at(x, y) { for (const i of this.items) for (const r of i.r.getClientRects()) if (x >= r.left - 2 && x <= r.right + 2 && y >= r.top - 2 && y <= r.bottom + 2) return i.m; return null; }
 };

@@ -48,7 +48,7 @@ const ICON = {
 const ic = n => '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[n] + '</svg>';
 
 /* ---- Puente ---- */
-const VER = '1.12';
+const VER = '1.13';
 const A = window.Android || null, WEB = !A && window.WN ? window.WN : null; // WEB: versión para iPhone
 const Native = {
   cbs: {}, n: 0,
