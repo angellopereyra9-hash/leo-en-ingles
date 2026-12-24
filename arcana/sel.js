@@ -5,7 +5,7 @@ const Grip = {
   el: $('#selgrip'), sr: null, pre: null, own: false, nav: false, h: null,
   range() { return hasSel() ? curR() : this.sr; },
   rect(r) { const l = Array.from(r.getClientRects()).filter(x => x.width > .5 && x.height > 2); return l[l.length - 1]; },
-  hide() { this.el.hidden = true; if (this.nav) return; this.h = null; this.sr = this.pre = null; if (this.own) { this.own = false; HL.set('sel', []); } },
+  hide() { this.el.hidden = true; if (this.nav) return; this.h = null; this.sr = this.pre = null; if (this.own) { this.own = false; HL.set('sel', []); } Pick.draw(); },
   set(r) {
     this.sr = r; const s = getSelection(); if (HL.sup) { this.own = true; HL.set('sel', [r]); if (s.rangeCount) s.removeAllRanges(); } else { s.removeAllRanges(); s.addRange(r); }
     for (const e of [reader, stage, libro]) if (e.scrollLeft || e.scrollTop) e.scrollLeft = e.scrollTop = 0; // el equipo no debe mover la hoja por su cuenta
@@ -48,6 +48,7 @@ const Grip = {
   },
   /* El botón dice «Página siguiente» cuando ya no queda más texto en esta */
   place() {
+    Pick.draw();
     const r = this.range(); if (!r || !$('#selbar').classList.contains('min')) { this.el.hidden = true; return; } let np = false;
     if (R.mode === 'libro') { const ix = L.index(), n = this.idx(ix, r, false), q = n < ix.s.length && this.at(ix, n); np = !q || L.colOf(q) !== L.col; } this.el.classList.toggle('np', np); this.el.querySelector('span').textContent = np ? 'Página siguiente' : 'Más'; this.el.hidden = false;
   },
@@ -83,3 +84,50 @@ for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => {
 });
 Grip.el.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 for (const n of ['click', 'contextmenu']) Grip.el.addEventListener(n, e => { e.preventDefault(); e.stopPropagation(); });
+
+/* iPhone, vista Libro: Safari a veces selecciona el texto pero no pinta el azul ni los puntos, según la hoja. Aquí todo lo hace Astra:
+   mantener el dedo toma la palabra, arrastrar toma más, y los dos puntos dorados ajustan el principio y el final */
+const Pick = {
+  on: false, t: 0, d: null, a: document.createElement('i'), b: document.createElement('i'),
+  init() { this.on = HL.sup && document.documentElement.classList.contains('web') && matchMedia('(pointer:coarse)').matches; document.documentElement.classList.toggle('pick', this.on); },
+  live() { return this.on && R.mode === 'libro' && !!L.d; },
+  /* Letras de la hoja que se ve: [primera, última] */
+  page(ix) {
+    const f = c => { let a = 0, b = ix.s.length; while (a < b) { const m = (a + b) >> 1, q = L.at0(ix, m); if (q >= c) b = m; else a = m + 1; } return a; }; const a = f(L.col), b = f(L.col + 1) - 1; return b < a ? null : [a, b];
+  },
+  /* Letra que está bajo el dedo; con «far», la más cercana de la hoja */
+  hit(x, y, far) {
+    const ix = L.index(); if (!ix.s) return null; const g = this.page(ix); if (!g) return null; const mid = stage.getBoundingClientRect().left + stage.clientWidth / 2, two = L.d.two, S = two && x > mid, at = i => Grip.at(ix, i), side = q => two && q.left > mid - 2;
+    let a = g[0], b = g[1] + 1; while (a < b) { const m = (a + b) >> 1, q = at(m); if (q && (side(q) === S ? q.bottom > y : side(q))) b = m; else a = m + 1; }
+    let i = Math.min(a, g[1]), q = at(i); if (!q) return null; if (i > g[0] && (side(q) !== S || q.top > y)) { const z = at(i - 1); if (z && side(z) === S && (side(q) !== S || y - z.bottom < q.top - y)) { i--; q = z; } }
+    const gap = y < q.top ? q.top - y : y > q.bottom ? y - q.bottom : 0; if (!far && gap > 14) return null; const s = Math.max(g[0], Grip.line(ix, i, -1)), e = Math.min(g[1], Grip.line(ix, i, 1)); let k = s, best = 1e9, r = null;
+    for (let j = s; j <= e; j++) { const z = at(j); if (!z) continue; const w = x < z.left ? z.left - x : x > z.right ? x - z.right : 0; if (w < best) { best = w; k = j; r = z; } if (!w) break; } if (!r || (!far && best > 26)) return null;
+    return { ix, i: k, p: k + (x > (r.left + r.right) / 2 ? 1 : 0) };
+  },
+  ends(ix, r) { return [Grip.idx(ix, r, true), Grip.idx(ix, r, false) - 1]; },
+  put(ix, a, b) { Grip.pre = this.d && this.d.pre && a === this.d.f ? this.d.pre : null; Grip.set(ix.range(a, b)); this.draw(); },
+  /* Toma la palabra que está bajo el dedo */
+  word(x, y) {
+    const h = this.hit(x, y); if (!h) return false; const w = whole(h.ix.range(h.i, h.i)), [a, b] = this.ends(h.ix, w); hideWord(); setUI(false); $('#toast').hidden = true; this.d = { a, b, w: 1 }; reader.classList.add('gripping'); this.put(h.ix, a, b); return true;
+  },
+  move(x, y) {
+    const d = this.d; if (!d) return; const h = this.hit(x, y, true); if (!h) return; if (d.w) return this.put(h.ix, Math.min(h.i, d.a), Math.max(h.i, d.b));
+    const lo = Math.min(h.p, d.f), hi = Math.max(h.p, d.f); this.put(h.ix, hi === lo ? Math.min(lo, h.ix.s.length - 1) : lo, hi === lo ? Math.min(lo, h.ix.s.length - 1) : hi - 1);
+  },
+  end() { clearTimeout(this.t); if (!this.d) return false; this.d = null; R.swiped = Date.now(); Grip.done(); this.draw(); return true; },
+  /* Los puntos van en la primera y la última letra, si están en esta hoja */
+  draw() {
+    const no = !this.live() || !Grip.own || !hasSel(); this.a.hidden = this.b.hidden = true; if (no) return; const ix = L.index(), [a, b] = this.ends(ix, Grip.sr), o = stage.getBoundingClientRect();
+    for (const [el, i, e] of [[this.a, a, 0], [this.b, b, 1]]) { const q = i >= 0 && i < ix.s.length && Grip.at(ix, i); if (!q || L.colOf(q) !== L.col) continue; el.hidden = false; el.style.left = (e ? q.right : q.left) - o.left + 'px'; el.style.top = q.top - o.top + 'px'; el.style.setProperty('--h', q.height + 'px'); }
+  }
+};
+Pick.a.className = 'hd ha'; Pick.b.className = 'hd hb';
+for (const el of [Pick.a, Pick.b]) {
+  el.hidden = true; stage.append(el); el.addEventListener('click', e => e.stopPropagation());
+  el.addEventListener('pointerdown', e => {
+    if (!hasSel()) return; e.preventDefault(); e.stopPropagation(); const ix = L.index(), [a, b] = Pick.ends(ix, Grip.sr), end = el === Pick.b, q = Grip.at(ix, end ? b : a); if (!q) return;
+    Pick.d = { f: end ? a : b + 1, pre: end ? Grip.pre : null, dx: (end ? q.right : q.left) - e.clientX, dy: (q.top + q.bottom) / 2 - e.clientY, id: e.pointerId }; reader.classList.add('gripping'); try { el.setPointerCapture(e.pointerId); } catch (x) { /* puntero perdido */ }
+  });
+  el.addEventListener('pointermove', e => { const d = Pick.d; if (d && !d.w && d.id === e.pointerId) Pick.move(e.clientX + d.dx, e.clientY + d.dy); });
+  for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, e => { if (Pick.d && Pick.d.id === e.pointerId) Pick.end(); });
+}
