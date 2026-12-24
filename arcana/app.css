@@ -171,7 +171,7 @@ input::placeholder,textarea::placeholder{color:var(--dusk)}
 #flow p.c{text-align:center;text-indent:0}
 #flow p.n{font-size:.84em;text-indent:0;opacity:.85}
 #flow h2{font:600 1.35em/1.25 var(--rf);margin:1.1em 0 .7em;text-align:center;break-after:avoid;break-inside:avoid;letter-spacing:0;overflow-wrap:break-word}
-#flow h2:first-child{margin-top:.2em}
+#flow .c0+h2{margin-top:.2em}#flow .c0{display:block;height:1px;-webkit-column-break-after:always;break-after:column}
 #flow figure{margin:.6em 0;break-inside:avoid;text-align:center}
 #flow figure canvas{max-width:100%;border-radius:3px;display:block;margin:0 auto}
 #flow figure.full{break-before:column;margin:0}

@@ -90,7 +90,7 @@ const L = {
     return { W, H, m, two, gap, top: 26 + SAFE.t, h: H - 66 - SAFE.t - SAFE.b, cw: two ? (W - 2 * m - gap) / 2 : W - 2 * m };
   },
   async html(c) {
-    const a = c * CH + 1, z = Math.min(R.total, a + CH - 1), d = this.dims(); let h = '';
+    const a = c * CH + 1, z = Math.min(R.total, a + CH - 1), d = this.dims(); let h = '<i class="c0"></i>'.repeat(d.two ? 2 : 1); // hoja vacía fuera de la pantalla: en la primera columna Safari confunde el final de la hoja con la siguiente
     for (let p = a; p <= z; p++) {
       const bl = R.tr === 'no' ? await R.doc.flow(p) : await Tr.page(p); if (!bl.length) h += '<span data-p="' + p + '"></span>';
       for (const b of bl) {
@@ -113,7 +113,7 @@ const L = {
   },
   lay() {
     const d = this.d = this.dims(), s = flow.style;
-    s.left = d.m + 'px'; s.top = d.top + 'px'; s.height = d.h + 'px'; s.width = (d.W - 2 * d.m) + 'px'; s.columnWidth = d.cw + 'px'; s.columnGap = d.gap + 'px';
+    s.left = d.m - d.W + 'px'; s.top = d.top + 'px'; s.height = d.h + 'px'; s.width = (d.W - 2 * d.m) + 'px'; s.columnWidth = d.cw + 'px'; s.columnGap = d.gap + 'px';
     flow.querySelectorAll('[data-full]').forEach(c => { c.style.height = d.h - 4 + 'px'; c.style.width = d.cw + 'px'; c.style.objectFit = 'contain'; });
 flow.style.transform = 'translateX(0)'; this.count(); this.ix = null;
   },
@@ -134,9 +134,10 @@ flow.style.transform = 'translateX(0)'; this.count(); this.ix = null;
   },
   index() { return this.ix || (this.ix = new Index(flow)); },
   /* Cuenta las hojas del tramo tal como se ven ahora: si la letra termina de cargar después, el texto ocupa más hojas */
-  count() { const e = $('#end'); if (e) this.n = Math.max(1, Math.floor((e.getBoundingClientRect().left - flow.getBoundingClientRect().left + 1) / this.d.W) + 1); return this.n; },
+  count() { const e = $('#end'); if (e) this.n = Math.max(1, Math.floor((e.getBoundingClientRect().left - this.x0() + 1) / this.d.W) + 1); return this.n; },
   async letra() { if (!document.fonts || !document.fonts.load) return; const f = getComputedStyle(flow).fontFamily; await Promise.race([Promise.all(['400', '600', 'italic 400'].map(k => document.fonts.load(k + ' 18px ' + f, 'aé'))), wait(1500)]).catch(() => { }); },
-  colOf(rect) { this.count(); const x = rect.left - flow.getBoundingClientRect().left; return clamp(Math.floor((x + 1) / this.d.W), 0, this.n - 1); },
+  x0() { return flow.getBoundingClientRect().left + this.d.W; },
+  colOf(rect) { this.count(); const x = rect.left - this.x0(); return clamp(Math.floor((x + 1) / this.d.W), 0, this.n - 1); },
   find(p, q) {
     if (q) { const ix = this.index(), hits = ix.all(q); let best = null, bd = 99; for (const i of hits) { const e = ix.nodes[ix.ni[i]].parentElement.closest('[data-p]'), dd = e ? Math.abs(+e.dataset.p - p + .3) : 50; if (dd < bd) { bd = dd; best = i; } } if (best !== null && bd < 4) return ix.range(best, best + q.length - 1); }
     return null;
@@ -289,7 +290,7 @@ const natSel = () => { const s = getSelection(); return s && !s.isCollapsed && s
 const hasSel = () => Grip.own ? !!Grip.sr && !Grip.sr.collapsed && stage.contains(Grip.sr.startContainer) : natSel();
 const curR = () => Grip.own ? Grip.sr : getSelection().getRangeAt(0);
 function cleanSel() { return (Grip.own ? Grip.text(Grip.sr) : getSelection().toString()).replace(/([a-záéíóúñü])[-\u00ad]\s*\n\s*([a-záéíóúñü])/g, '$1$2').replace(/\s+/g, ' ').trim(); }
-let selT; document.addEventListener('selectionchange', () => { if (!R.open) return; clearTimeout(selT); selT = setTimeout(() => { if (Grip.h || Grip.nav) return; if (Grip.own && natSel()) { Grip.own = false; Grip.pre = null; HL.set('sel', []); } if (hasSel()) showSel(); else if (Grip.sr && Date.now() - barT < 900) { try { getSelection().addRange(Grip.sr); } catch (e) { hideSel(); } } else hideSel(); }, 220); });
+let selT; document.addEventListener('selectionchange', () => { if (!R.open) return; Grip.keep(); clearTimeout(selT); selT = setTimeout(() => { if (Grip.h || Grip.nav) return; if (Grip.own && natSel()) { Grip.own = false; Grip.pre = null; HL.set('sel', []); } if (hasSel()) showSel(); else if (Grip.sr && Date.now() - barT < 900) { try { getSelection().addRange(Grip.sr); } catch (e) { hideSel(); } } else hideSel(); }, 220); });
 function whole(r) { // completa las palabras cortadas en los extremos
   const o = document.createRange(), blk = n => (n.parentElement.closest('p,h2') || n.parentElement); let a = r.startContainer, i = r.startOffset, b = r.endContainer, j = r.endOffset;
   if (a.nodeType !== 3 || b.nodeType !== 3) return r; const step = (n, d) => { const w = document.createTreeWalker(blk(n), NodeFilter.SHOW_TEXT); w.currentNode = n; return d < 0 ? w.previousNode() : w.nextNode(); };

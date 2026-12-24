@@ -55,9 +55,21 @@ const Grip = {
     this.nav = true; try { do { const x = await this.step(h.d); if (!x) break; this.place(); if (!h.on) break; await wait(x === 'hoja' ? 650 : 120); } while (this.h === h); } catch (e) { /* la hoja cambió */ } finally { this.nav = false; if (this.h === h) this.h = null; this.done(); }
   },
   done() { reader.classList.remove('gripping'); barT = Date.now(); if (hasSel()) { snapSel(); showSel(); } else hideSel(); },
+  /* Al pasar por un espacio en blanco, Safari manda la selección al inicio de la sección: se recuerda la última que estaba bien */
+  out(n) { const e = n && (n.nodeType === 3 ? n.parentElement : n); return !e || !!e.closest('.c0') || e === flow || e === libro || e === stage; },
+  keep() {
+    if (R.mode !== 'libro' || this.own || this.nav || !L.d || !natSel()) return; const s = getSelection(), r = s.getRangeAt(0); if (this.out(r.startContainer) || this.out(r.endContainer)) return;
+    const ix = L.index(), a = this.idx(ix, r, true), b = this.idx(ix, r, false) - 1; if (b < a) return; const p = this.at(ix, a), q = this.at(ix, b); if (!p || !q || L.colOf(p) !== L.col || L.colOf(q) !== L.col) return;
+    this.ok = { an: s.anchorNode, ao: s.anchorOffset, fn: s.focusNode, fo: s.focusOffset };
+  },
+  back() {
+    const s = getSelection(), k = this.ok, r = s.getRangeAt(0), ix = L.index(), a = this.idx(ix, r, true), z = this.at(ix, a); if (!this.out(r.startContainer) && (!z || L.colOf(z) >= L.col)) return false;
+    if (k && k.an === s.anchorNode && k.ao === s.anchorOffset && flow.contains(k.fn)) { s.setBaseAndExtent(k.an, k.ao, k.fn, k.fo); return true; }
+    return false;
+  },
   /* Si el dedo arrastra la selección propia del equipo fuera de la hoja, se queda hasta la última línea visible */
   trim() {
-    if (R.mode !== 'libro' || this.own || this.nav || !L.d) return; const r = curR(), q = this.rect(r); if (!q || q.left < stage.clientWidth - 2) return; const ix = L.index(), a = this.idx(ix, r, true); let lo = a, hi = this.idx(ix, r, false) - 1; const c = i => { const z = this.at(ix, i); return z ? L.colOf(z) : L.col; };
+    if (R.mode !== 'libro' || this.own || this.nav || !L.d || !natSel() || this.back()) return; const r = curR(), q = this.rect(r); if (!q || q.left < stage.clientWidth - 2) return; const ix = L.index(), a = this.idx(ix, r, true); let lo = a, hi = this.idx(ix, r, false) - 1; const c = i => { const z = this.at(ix, i); return z ? L.colOf(z) : L.col; };
     if (hi <= lo || c(lo) > L.col) return; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (c(m) <= L.col) lo = m; else hi = m - 1; } const z = ix.range(lo, lo); getSelection().setBaseAndExtent(r.startContainer, r.startOffset, z.endContainer, z.endOffset);
   }
 };
