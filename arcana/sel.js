@@ -1,5 +1,5 @@
 'use strict';
-/* Selección de texto. El botón fijo de abajo toma una línea más con un toque y sigue bajando solo mientras se mantiene presionado, pasando de página.
+/* Selección de texto. El botón de la barra de abajo toma una línea más con un toque y sigue bajando solo mientras se mantiene presionado, pasando de página.
    Al usarlo, la selección la dibuja Astra: así desaparecen el menú y los puntos del equipo */
 const Grip = {
   el: $('#selgrip'), sr: null, pre: null, own: false, nav: false, h: null,
@@ -44,13 +44,13 @@ const Grip = {
   /* Lleva la hoja hasta donde termina la selección */
   see(ix, i) {
     const q = this.at(ix, i); if (!q) return true; if (R.mode === 'libro') { const c = L.colOf(q); if (c === L.col) return true; L.set(c, false); return 'hoja'; }
-    const H = stage.clientHeight; if (P.dir === 'h' && P.zoom <= 1.01) { const p = this.pg(ix.nodes[0]); if (p !== R.page) { V.to(p); return 'hoja'; } return true; } if (q.bottom > H - 170) pdfEl.scrollTop += q.bottom - (H - 170); else if (q.top < 60) pdfEl.scrollTop += q.top - 60; return true;
+    const H = stage.clientHeight; if (P.dir === 'h' && P.zoom <= 1.01) { const p = this.pg(ix.nodes[0]); if (p !== R.page) { V.to(p); return 'hoja'; } return true; } if (q.bottom > H - 110) pdfEl.scrollTop += q.bottom - (H - 110); else if (q.top < 60) pdfEl.scrollTop += q.top - 60; return true;
   },
   /* El botón dice «Página siguiente» cuando ya no queda más texto en esta */
   place() {
     Pick.draw();
-    const r = this.range(); if (!r || !$('#selbar').classList.contains('min')) { this.el.hidden = true; return; } let np = false;
-    if (R.mode === 'libro') { const ix = L.index(), n = this.idx(ix, r, false), q = n < ix.s.length && this.at(ix, n); np = !q || L.colOf(q) !== L.col; } this.el.classList.toggle('np', np); this.el.querySelector('span').textContent = np ? 'Página siguiente' : 'Más'; this.el.hidden = false;
+    const r = this.range(); if (!r) { this.el.hidden = true; return; } let np = false;
+    if (R.mode === 'libro') { const ix = L.index(), n = this.idx(ix, r, false), q = n < ix.s.length && this.at(ix, n); np = !q || L.colOf(q) !== L.col; } this.el.classList.toggle('np', np); this.el.querySelector('span').textContent = np ? 'Pág.' : 'Más'; this.el.querySelector('[data-g="1"]').setAttribute('aria-label', np ? 'Seguir en la página siguiente' : 'Tomar más texto'); this.el.hidden = false;
   },
   async run(h) {
     this.nav = true; try { do { const x = await this.step(h.d); if (!x) break; this.place(); if (!h.on) break; await wait(x === 'hoja' ? 650 : 120); } while (this.h === h); } catch (e) { /* la hoja cambió */ } finally { this.nav = false; if (this.h === h) this.h = null; this.done(); }
@@ -77,7 +77,7 @@ const Grip = {
 Grip.el.innerHTML = '<button data-g="-1" aria-label="Soltar la última línea">' + ic('chev') + '</button><button data-g="1" aria-label="Tomar más texto"><span>Más</span>' + ic('ext') + '</button>';
 Grip.el.addEventListener('pointerdown', e => {
   const b = e.target.closest('[data-g]'); if (!b) return; e.preventDefault(); barT = Date.now(); if (Grip.nav || Grip.h || !Grip.range()) return; if (!hasSel()) Grip.set(Grip.sr);
-  const h = Grip.h = { id: e.pointerId, d: +b.dataset.g, on: false }; h.t = setTimeout(() => { h.on = true; reader.classList.add('gripping'); Grip.run(h); }, 260);
+  const h = Grip.h = { id: e.pointerId, d: +b.dataset.g, on: false }; h.t = setTimeout(() => { h.on = true; $('#selbar').classList.add('min'); Grip.run(h); }, 260);
 });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => {
   const h = Grip.h; if (!h || e.pointerId !== h.id) return; clearTimeout(h.t); barT = Date.now(); Grip.h = null; if (h.on) return; if (n === 'pointerup') { Grip.run(h); if (h.d > 0 && (P.tiphold || 0) < 3) { P.tiphold = (P.tiphold || 0) + 1; save('prefs'); toast('Mantén presionado «Más» y baja solo, también de página'); } }

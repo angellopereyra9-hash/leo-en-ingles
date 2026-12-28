@@ -9,7 +9,11 @@ const spoken = async p => R.tr !== 'no' && R.mode === 'libro' ? splitSent((await
 const spLang = () => R.tr !== 'no' && R.mode === 'libro' ? 'es' : R.doc.lang;
 const THEMES = { leo: ['Leo', '#000000', '#F3E3C8'], noche: ['Noche', '#12101A', '#EFE5D2'], negro: ['Negro', '#000000', '#D9CDB8'], sepia: ['Sepia', '#F1E3C6', '#3A2A18'], blanco: ['Blanco', '#FFFFFF', '#1A1820'], verde: ['Bosque', '#16241D', '#DDE8D6'], gris: ['Niebla', '#D8D7DE', '#24222C'] };
 const TONES = { original: ['Original', '#FFFFFF', '#222'], bn: ['B y N', 'linear-gradient(90deg,#fff 50%,#777 50%)', '#000'], sepia: ['Sepia', '#F0DFBC', '#3A2A18'], noche: ['Noche', '#15131C', '#EEE'], color: ['Mi color', '', '#222'] };
-const FONTS = { lit: ['Literata', "'Lit',Georgia,serif"], nun: ['Nunito', "'Nun',sans-serif"], atk: ['Alta legibilidad', "'Atk',sans-serif"], ser: ['Clásica', "'Noto Serif','Times New Roman',serif"] };
+const FONTS = { lit: ['Literata', "'Lit',Georgia,serif"], nun: ['Nunito', "'Nun',sans-serif"], atk: ['Alta legibilidad', "'Atk',sans-serif"], ser: ['Clásica', "'Noto Serif','Times New Roman',serif"],
+  ral: ['Raleway', "'Ral',sans-serif", 'Delgadas'], jos: ['Jost', "'Jos',sans-serif", 'Delgadas'], cor: ['Cormorant', "'Cor',serif", 'Delgadas'],
+  rsl: ['Roboto Slab', "'Rsl',serif", 'Gruesas'], lex: ['Lexend', "'Lex',sans-serif", 'Gruesas'],
+  gre: ['Grenze', "'Gre',serif", 'Góticas'], tex: ['Texturina', "'Tex',serif", 'Góticas'], alm: ['Almendra', "'Alm',serif", 'Góticas'], unc: ['Uncial', "'Unc',serif", 'Góticas'], uni: ['Fraktur', "'Uni',serif", 'Góticas'] };
+const fontOf = () => FONTS[P.font] || FONTS.lit;
 const SAFE = { t: 0, b: 0, up() { const c = getComputedStyle(document.documentElement); this.t = parseFloat(c.getPropertyValue('--sat')) || 0; this.b = parseFloat(c.getPropertyValue('--sab')) || 0; if (WEB) { const d = document.createElement('div'); d.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)'; document.body.append(d); const x = getComputedStyle(d); this.t = parseFloat(x.paddingTop) || 0; this.b = Math.min(16, parseFloat(x.paddingBottom) || 0); d.remove(); } } };
 const stage = $('#stage'), flow = $('#flow'), libro = $('#libro'), pdfEl = $('#pdf'), reader = $('#reader');
 const busy = m => { $('#busy').hidden = !m; if (m) $('#busy span').textContent = m; };
@@ -67,7 +71,7 @@ async function setMode(m) {
 /* ---------- Estilo ---------- */
 function applyStyle() {
   const t = P.theme === 'mio' ? ['', P.bg, P.fg] : THEMES[P.theme] || THEMES.noche, r = reader.style;
-  r.setProperty('--bg', t[1]); r.setProperty('--fg', t[2]); r.setProperty('--fs', P.fs + 'px'); r.setProperty('--lh', P.lh); r.setProperty('--rf', FONTS[P.font][1]); r.setProperty('--fw', P.weight); r.setProperty('--ls', P.ls + 'em'); r.setProperty('--al', P.just ? 'justify' : 'left'); r.setProperty('--ti', P.sang ? '1.3em' : '0'); r.setProperty('--pm', P.sang ? '.5em' : '.85em');
+  r.setProperty('--bg', t[1]); r.setProperty('--fg', t[2]); r.setProperty('--fs', P.fs + 'px'); r.setProperty('--lh', P.lh); r.setProperty('--rf', fontOf()[1]); flow.classList.toggle('bio', !!P.bionic); r.setProperty('--fw', P.weight); r.setProperty('--ls', P.ls + 'em'); r.setProperty('--al', P.just ? 'justify' : 'left'); r.setProperty('--ti', P.sang ? '1.3em' : '0'); r.setProperty('--pm', P.sang ? '.5em' : '.85em');
   const c = P.contrast, f = { original: '', bn: 'grayscale(1)', sepia: '', noche: 'invert(1) hue-rotate(180deg)', color: '' }[P.tone];
   r.setProperty('--pf', (f + (c !== 1 ? ' contrast(' + c + ')' : '')).trim() || 'none'); r.setProperty('--tint', P.tone === 'sepia' ? '#F0DFBC' : P.tint);
   libro.style.filter = c !== 1 ? 'contrast(' + c + ')' : '';
@@ -88,7 +92,7 @@ const L = {
   dims() {
     SAFE.up();
     const W = stage.clientWidth, H = stage.clientHeight, two = W > 860 && W > H * 1.1, m = Math.round(W * P.mg / (two ? 170 : 100)), gap = 2 * m;
-    return { W, H, m, two, gap, top: 26 + SAFE.t, h: H - 66 - SAFE.t - SAFE.b, cw: two ? (W - 2 * m - gap) / 2 : W - 2 * m };
+    return { W, H, m, two, gap, top: 26 + SAFE.t, h: H - 26 - SAFE.t - Math.max(40 + SAFE.b, 62 + Math.min(SAFE.b, 14)), cw: two ? (W - 2 * m - gap) / 2 : W - 2 * m };
   },
   async html(c) {
     const a = c * CH + 1, z = Math.min(R.total, a + CH - 1), d = this.dims(); let h = '<i class="c0"></i>'.repeat(d.two ? 2 : 1); // hoja vacía fuera de la pantalla: en la primera columna Safari confunde el final de la hoja con la siguiente
@@ -136,7 +140,7 @@ flow.style.transform = 'translateX(0)'; this.count(); this.ix = null;
   index() { return this.ix || (this.ix = new Index(flow)); },
   /* Cuenta las hojas del tramo tal como se ven ahora: si la letra termina de cargar después, el texto ocupa más hojas */
   count() { const e = $('#end'); if (e) this.n = Math.max(1, Math.floor((e.getBoundingClientRect().left - this.x0() + 1) / this.d.W) + 1); return this.n; },
-  async letra() { if (!document.fonts || !document.fonts.load) return; const f = getComputedStyle(flow).fontFamily; await Promise.race([Promise.all(['400', '600', 'italic 400'].map(k => document.fonts.load(k + ' 18px ' + f, 'aé'))), wait(1500)]).catch(() => { }); },
+  async letra() { if (!document.fonts || !document.fonts.load) return; const f = getComputedStyle(flow).fontFamily; await Promise.race([Promise.all(['400', '600', '800', 'italic 400'].map(k => document.fonts.load(k + ' 18px ' + f, 'aé'))), wait(1500)]).catch(() => { }); },
   at0(ix, i) { const q = Grip.at(ix, i); return q ? Math.floor((q.left - this.x0() + 1) / this.d.W) : 0; },
   x0() { return flow.getBoundingClientRect().left + this.d.W; },
   colOf(rect) { this.count(); const x = rect.left - this.x0(); return clamp(Math.floor((x + 1) / this.d.W), 0, this.n - 1); },
@@ -334,8 +338,8 @@ let barT = 0; $('#selbar').addEventListener('pointerdown', () => { barT = Date.n
 function showSel(open) {
   Grip.trim(); const i = selInfo(), b = $('#selbar'); if (!i.text) return; if (!$('#word').hidden) hideWord(); const one = i.text.split(' ').length <= 2;
   if (!Grip.own) Grip.sr = curR().cloneRange(); const vis = !b.hidden, op = open === true || (vis && !b.classList.contains('min')); if (vis && b.dataset.k === i.text && open === undefined) return Grip.place(); b.dataset.k = i.text;
-  b.innerHTML = '<div class="stab"><button data-a="copy">' + ic('copy') + 'Copiar</button><button class="ar" data-x aria-label="Mostrar u ocultar opciones">' + ic('chev') + '</button><button data-a="sec">' + ic('folder') + 'Sección</button></div><div class="sb">' + dots(P.color) + '<div class="acts">' + (one ? '<button data-a="def">' + ic('dict') + 'Significado</button>' : '') + (R.doc.lang !== 'es' && !selEs() ? '<button data-a="tr">' + ic('lang') + 'Traducir</button>' : '') + '<button data-a="note">' + ic('notes') + 'Nota</button><button data-a="voz">' + ic('voice') + 'Leer</button><button data-a="ia">' + ic('ia') + 'Preguntar a la IA</button></div></div>';
-  b.hidden = false; b.classList.toggle('min', !op); Grip.place();
+  b.innerHTML = '<div class="stab"><button data-a="copy">' + ic('copy') + '<span>Copiar</span></button><i class="gp"></i><button class="ar" data-x aria-label="Mostrar u ocultar opciones">' + ic('chev') + '</button><button data-a="sec">' + ic('folder') + '<span>Sección</span></button></div><div class="sb">' + dots(P.color) + '<div class="acts">' + (one ? '<button data-a="def">' + ic('dict') + 'Significado</button>' : '') + (R.doc.lang !== 'es' && !selEs() ? '<button data-a="tr">' + ic('lang') + 'Traducir</button>' : '') + '<button data-a="note">' + ic('notes') + 'Nota</button><button data-a="voz">' + ic('voice') + 'Leer</button><button data-a="ia">' + ic('ia') + 'Preguntar a la IA</button></div></div>';
+  b.querySelector('.gp').replaceWith(Grip.el); b.hidden = false; b.classList.toggle('min', !op); Grip.place();
   b.onclick = e => {
     const t = e.target.closest('button'); if (!hasSel() && Grip.sr) { const s = getSelection(); s.removeAllRanges(); try { s.addRange(Grip.sr); } catch (x) { /* ya no está en pantalla */ } }
     if (!t || 'x' in t.dataset) { if (t || b.classList.contains('min')) { b.classList.toggle('min'); Grip.place(); } return; } if (hasSel()) snapSel(); const x = hasSel() ? selInfo() : i;
@@ -565,7 +569,7 @@ function openSettings() {
   const fm = { fs: v => v + '', lh: v => (+v).toFixed(2).replace('.', ','), mg: v => v + ' %', weight: v => ({ 400: 'Normal', 600: 'Media', 700: 'Fuerte' }[v] || v), ls: v => Math.round(v * 100) + '', contrast: v => Math.round(v * 100) + ' %', bright: v => v < 0 ? 'Auto' : Math.round(v * 100) + ' %', warm: v => Math.round(v * 200) + ' %', speed: v => Math.round(v / 10) + '' };
   let h = '<div class="seg" style="margin:0 0 10px">' + [[lib ? 'texto' : 'pagina', lib ? 'Texto' : 'Página'], ['vision', 'Visión'], ['mov', 'Movimiento']].map(x => '<button data-tab="' + x[0] + '" class="' + (setTab === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div>';
   if (setTab === 'texto') {
-    h += rng('fs', 'Tamaño', 14, 44, 1, fm.fs) + '<div class="opt"><span>Letra</span><div class="fonts">' + Object.keys(FONTS).map(k => '<button data-f="' + k + '" class="' + (P.font === k ? 'on' : '') + '" style="font-family:' + FONTS[k][1].replace(/"/g, '') + '">' + FONTS[k][0] + '</button>').join('') + '</div></div>' + rng('lh', 'Interlineado', 1.2, 2.4, .05, fm.lh) + rng('mg', 'Márgenes', 3, 18, 1, fm.mg);
+    h += rng('fs', 'Tamaño', 14, 44, 1, fm.fs) + '<span class="lb">Letra</span>' + ['', 'Delgadas', 'Gruesas', 'Góticas'].map(g => (g ? '<p class="fgr">' + g + '</p>' : '') + '<div class="fonts">' + Object.keys(FONTS).filter(k => (FONTS[k][2] || '') === g).map(k => '<button data-f="' + k + '" class="' + (fontOf() === FONTS[k] ? 'on' : '') + '" style="font-family:' + FONTS[k][1].replace(/"/g, '') + '">' + (P.bionic ? esP(FONTS[k][0], true) : FONTS[k][0]) + '</button>').join('') + '</div>').join('') + '<div style="height:12px"></div>' + rng('lh', 'Interlineado', 1.2, 2.4, .05, fm.lh) + rng('mg', 'Márgenes', 3, 18, 1, fm.mg);
     h += '<span class="lb">Color de la página</span><div class="sws">' + Object.keys(THEMES).map(k => '<button data-th="' + k + '" class="' + (P.theme === k ? 'on' : '') + '"><i style="background:' + THEMES[k][1] + ';color:' + THEMES[k][2] + '">Aa</i>' + THEMES[k][0] + '</button>').join('') + '<label class="' + (P.theme === 'mio' ? 'on' : '') + '"><i style="background:' + P.bg + ';color:' + P.fg + '">Aa</i>Fondo<input type="color" data-col="bg" value="' + P.bg + '"></label><label class="' + (P.theme === 'mio' ? 'on' : '') + '"><i style="background:' + P.fg + ';color:' + P.bg + '">A</i>Letra<input type="color" data-col="fg" value="' + P.fg + '"></label></div><div style="height:10px"></div>';
     h += tog('bionic', 'Lectura biónica (primeras letras en negrita)') + tog('just', 'Texto cuadrado (justificado)') + tog('sang', 'Sangría en la primera línea de cada párrafo'); if (R.doc.scan && R.doc.hasText) h += '<div class="opt" data-ocr><span style="width:auto">Usar el texto reconocido del escaneo</span><button class="tog ' + (R.doc.ocr ? 'on' : '') + '" role="switch"></button></div>';
   } else if (setTab === 'pagina') {
