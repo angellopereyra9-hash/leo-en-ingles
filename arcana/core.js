@@ -48,7 +48,7 @@ const ICON = {
 const ic = n => '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[n] + '</svg>';
 
 /* ---- Puente ---- */
-const VER = '1.15';
+const VER = '1.16';
 const A = window.Android || null, WEB = !A && window.WN ? window.WN : null; // WEB: versión para iPhone
 const Native = {
   cbs: {}, n: 0,
@@ -94,7 +94,7 @@ const S = {
   dict: Native.load('dictcache', {}),
   prefs: Object.assign({
     sort: 'az', order: [], mode: 'libro', dir: 'v', zoom: 1,
-    fs: 21, font: 'lit', lh: 1.6, mg: 7, just: true, weight: 400, ls: 0, bionic: false,
+    fs: 21, font: 'lit', lh: 1.6, mg: 7, just: true, weight: 400, ls: 0, bionic: false, bi: 4, bt: 75,
     theme: 'leo', bg: '#000000', fg: '#F3E3C8', sang: false, bo: {},
     tone: 'original', tint: '#F3E3C0', contrast: 1, bright: -1, warm: 0, ruler: false,
     orient: 'auto', anim: true, speed: 30, wpm: 280, tapword: true, color: 'oro', rate: 1, voice: ''

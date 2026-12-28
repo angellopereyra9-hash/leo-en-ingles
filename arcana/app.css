@@ -176,7 +176,7 @@ input::placeholder,textarea::placeholder{color:var(--dusk)}
 #flow figure canvas{max-width:100%;border-radius:3px;display:block;margin:0 auto}
 #flow figure.full{break-before:column;margin:0}
 #flow figure.full canvas{background:rgba(128,120,150,.12)}
-#flow b.bi{font-weight:800}#flow.bio p,#flow.bio h2{color:color-mix(in srgb,var(--fg) 74%,var(--bg))}#flow.bio b.bi{color:var(--fg)}
+#flow b.bi,.bio b.bi{font-weight:var(--biw,800);-webkit-text-stroke:var(--bis,0) currentColor}#flow.bio p,#flow.bio h2,p.bio{color:var(--bic,var(--fg))!important}#flow.bio b.bi,.bio b.bi{color:var(--fg)}
 #end{display:inline-block;width:1px;height:1px}
 #pdf{position:absolute;left:0;top:0;right:0;bottom:0;overflow:auto;background:#1C1926;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;overflow-anchor:none}
 #pdf.h{scroll-snap-type:x mandatory}#pdf.h.z{scroll-snap-type:none}
@@ -360,3 +360,4 @@ html.web .sws input{opacity:.01}
 .hint{font-size:14px;color:var(--mist);margin:6px 0 10px}.mkw{border:1px solid rgba(221,183,102,.35);border-radius:16px;padding:10px 14px 6px;margin:0 0 12px}
 .btn.wide{width:100%;justify-content:center}
 .fgr{font:700 13px var(--ui);color:var(--mist);margin:12px 0 7px}.fonts .bi{font-weight:800}
+.biox{border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:2px 0 8px}#bio-p{font-size:20px;line-height:1.5;padding:12px 14px;border-radius:12px;margin-bottom:6px}.biox .btn{min-height:42px;padding:0 14px;margin-top:4px}
