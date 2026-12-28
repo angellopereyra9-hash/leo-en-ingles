@@ -48,7 +48,7 @@ const ICON = {
 const ic = n => '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[n] + '</svg>';
 
 /* ---- Puente ---- */
-const VER = '1.13';
+const VER = '1.14';
 const A = window.Android || null, WEB = !A && window.WN ? window.WN : null; // WEB: versión para iPhone
 const Native = {
   cbs: {}, n: 0,
@@ -126,7 +126,7 @@ Native.on('aviso', t => toast(t));
 const Sheet = {
   open(html, cls, onclose) {
     const s = $('#sheet'); s.className = 'sheet-wrap ' + (cls || ''); s.hidden = false;
-    $('#sheet-in').innerHTML = html; $('#sheet-in').scrollTop = 0; this.onclose = onclose;
+    const n = $('#sheet-in'); n.onclick = n.oninput = n.onchange = n.onkeydown = null; n.innerHTML = html; $('#sheet-in').scrollTop = 0; this.onclose = onclose;
     return $('#sheet-in');
   },
   close() { if ($('#sheet').hidden) return false; $('#sheet').hidden = true; const f = this.onclose; this.onclose = null; if (f) f(); return true; }
