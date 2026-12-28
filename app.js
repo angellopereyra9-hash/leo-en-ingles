@@ -69,6 +69,7 @@
   /* ---------- Navegación ---------- */
   function show(v) {
     hidePop();
+    closeStyle();
     S.view = v;
     ['library', 'phrases', 'import', 'reader'].forEach(function (x) {
       $('v-' + x).classList.toggle('on', x === v);
@@ -80,9 +81,10 @@
     });
     if (v === 'library') renderLibrary();
     if (v === 'phrases') renderPhrases();
-    if (v === 'reader') setBars('#000000', false, '#000000', false);
+    if (v === 'reader') readerBars();
     else if (v === 'import') setBars('#24161E', false, '#24161E', false);
     else setBars('#24161E', false, '#170E13', false);
+    if (v !== 'reader') document.documentElement.style.background = document.body.style.background = '';
   }
 
   /* ---------- Biblioteca ---------- */
@@ -319,12 +321,11 @@
     S.prefs.last = id; Store.set('prefs', S.prefs);
     if (S.newId === id) S.newId = null;
     $('r-title').textContent = b.title;
+    applyStyle();
     buildFlow(b);
     R.page = 0;
     show('reader');
-    var start = function () { layout(true); };
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { requestAnimationFrame(start); });
-    else requestAnimationFrame(start);
+    fontReady(function () { if (R.book === b && S.view === 'reader') layout(true); });
   }
 
   function buildFlow(b) {
@@ -355,7 +356,7 @@
     WORD_RE.lastIndex = 0;
     while ((m = WORD_RE.exec(text))) {
       out += esc(text.slice(last, m.index));
-      out += '<span class="w' + (isSaved(m[0]) ? ' saved' : '') + '" data-n="' + (n++) + '">' + esc(m[0]) + '</span>';
+      out += '<span class="w' + (isSaved(m[0]) ? ' saved' : '') + '" data-n="' + (n++) + '">' + (S.prefs.bionic ? bioHtml(m[0]) : esc(m[0])) + '</span>';
       last = m.index + m[0].length;
     }
     return out + esc(text.slice(last));
@@ -379,14 +380,20 @@
     return (k >= 0 && pageOf(R.spans[k]) === p) ? k : -1;
   }
 
-  function layout(restore) {
+  // Trozo de texto que está a la vista, para volver a él cuando cambia el tamaño o la letra
+  function anchor() {
+    var k = R.spans.length ? chunkOnPage(R.page) : -1;
+    if (k < 0 && R.page > 0) k = R.page >= R.pages - 1 ? R.spans.length - 1 : firstChunkFrom(R.page);
+    return k;
+  }
+
+  function layout(restore, at) {
     var st = $('stage'), fl = $('flow');
     var keep;
     if (restore) {
       var pr = S.progress[R.book.id];
       keep = (pr && pr.pct < 100) ? pr.k : -1;
-    } else keep = R.spans.length ? chunkOnPage(R.page) : -1;
-    if (!restore && keep < 0 && R.page > 0) keep = R.page >= R.pages - 1 ? R.spans.length - 1 : firstChunkFrom(R.page);
+    } else keep = at != null ? at : anchor();
 
     var W = st.clientWidth, H = st.clientHeight;
     if (!W || !H) return;
@@ -496,15 +503,170 @@
   }
   document.addEventListener('keydown', function (e) {
     if (S.view !== 'reader') return;
+    if (!$('styl').hidden && e.key !== 'Escape') return;
     if (e.key === 'ArrowRight' || e.key === 'PageDown') go(R.page + 1);
     if (e.key === 'ArrowLeft' || e.key === 'PageUp') go(R.page - 1);
-    if (e.key === 'Escape') hidePop();
+    if (e.key === 'Escape') { hidePop(); closeStyle(); }
   });
   var rz;
   window.addEventListener('resize', function () {
     hidePop();
     clearTimeout(rz);
-    rz = setTimeout(function () { if (S.view === 'reader') layout(false); }, 180);
+    rz = setTimeout(function () { if (S.view === 'reader') layout(false, ST.at); }, 180);
+  });
+
+  /* ---------- Letra, colores y lectura biónica (igual que en Astra) ---------- */
+  var THEMES = {
+    leo: ['Leo', '#000000', '#F3E3C8'], noche: ['Noche', '#12101A', '#EFE5D2'], negro: ['Negro', '#000000', '#D9CDB8'],
+    sepia: ['Sepia', '#F1E3C6', '#3A2A18'], blanco: ['Blanco', '#FFFFFF', '#1A1820'], verde: ['Bosque', '#16241D', '#DDE8D6'], gris: ['Niebla', '#D8D7DE', '#24222C']
+  };
+  var FONTS = {
+    lit: ['Literata', "'Lit',Georgia,serif", ''], nun: ['Nunito', "'Nun',sans-serif", ''], atk: ['Alta legibilidad', "'Atk',sans-serif", ''], ser: ['Clásica', "'Noto Serif','Times New Roman',serif", ''],
+    ral: ['Raleway', "'Ral',sans-serif", 'Delgadas'], jos: ['Jost', "'Jos',sans-serif", 'Delgadas'], cor: ['Cormorant', "'Cor',serif", 'Delgadas'],
+    rsl: ['Roboto Slab', "'Rsl',serif", 'Gruesas'], lex: ['Lexend', "'Lex',sans-serif", 'Gruesas'],
+    gre: ['Grenze', "'Gre',serif", 'Góticas'], tex: ['Texturina', "'Tex',serif", 'Góticas'], alm: ['Almendra', "'Alm',serif", 'Góticas'], unc: ['Uncial', "'Unc',serif", 'Góticas'], uni: ['Fraktur', "'Uni',serif", 'Góticas']
+  };
+  var ST = { at: null, t: null, seq: 0 };
+  (function () {
+    var d = { font: 'lit', theme: 'leo', bg: '#000000', fg: '#F3E3C8', bionic: false, bi: 4, bt: 75 };
+    for (var k in d) if (S.prefs[k] == null) S.prefs[k] = d[k];
+  })();
+  function savePrefs() { Store.set('prefs', S.prefs); }
+  function fontOf() { return FONTS[S.prefs.font] || FONTS.lit; }
+  function colors() {
+    var t = THEMES[S.prefs.theme];
+    return t ? { bg: t[1], fg: t[2] } : { bg: S.prefs.bg, fg: S.prefs.fg };
+  }
+  function rgb(h) { return [1, 3, 5].map(function (i) { return parseInt(h.slice(i, i + 2), 16); }); }
+  // Mezcla: v = 1 es el color a, v = 0 es el color b
+  function mix(a, b, v) {
+    var x = rgb(a), y = rgb(b);
+    return 'rgb(' + x.map(function (c, i) { return Math.round(c * v + y[i] * (1 - v)); }).join(',') + ')';
+  }
+  function lum(h) {
+    var c = rgb(h).map(function (v) { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); });
+    return .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
+  }
+  function readerBars() {
+    var c = colors(), light = lum(c.bg) > .3;
+    setBars(c.bg, light, c.bg, light);
+    document.documentElement.style.background = document.body.style.background = c.bg;
+  }
+  // «bi» gradúa el resaltado (1 a 10; hasta 3 engrosa la letra normal, desde 4 usa la negrita) y «bt» cuánto se ve el resto de la palabra
+  function applyStyle() {
+    var p = S.prefs, c = colors(), r = $('v-reader').style;
+    var a = lum(c.fg), b = lum(c.bg), light = b > .3, contrast = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+    var ui = contrast < 3 ? (light ? '#000000' : '#FFFFFF') : c.fg; // los botones siempre se ven, aunque letra y fondo se parezcan
+    var n = Math.max(1, Math.min(10, +p.bi || 4)), dim = Math.max(10, Math.min(100, +p.bt || 75)) / 100;
+    var bio = { '--biw': n < 4 ? 400 : 800, '--bis': (n < 4 ? (n - 1) * .014 : (n - 4) * .007).toFixed(3) + 'em', '--bic': mix(c.fg, c.bg, dim), '--fg': c.fg };
+    var v = {
+      '--night': c.bg, '--ink': c.fg, '--ink2': p.theme === 'leo' ? '#A8957B' : mix(ui, c.bg, .7), '--line': mix(ui, c.bg, .16), '--soft': mix(ui, c.bg, .07),
+      '--rf': fontOf()[1], '--acc': light ? '#A8481C' : '#F7B538', '--onacc': light ? '#FFFFFF' : '#000000', '--rh1': p.theme === 'leo' ? '#FFF1DF' : c.fg
+    }, k;
+    for (k in v) r.setProperty(k, v[k]);
+    for (k in bio) r.setProperty(k, bio[k]);
+    $('flow').classList.toggle('bio', !!p.bionic);
+    var e = $('bio-p');
+    if (e) {
+      for (k in bio) e.style.setProperty(k, bio[k]);
+      e.style.background = c.bg; e.style.fontFamily = fontOf()[1];
+    }
+    if (S.view === 'reader') readerBars();
+  }
+  // Primeras letras de cada palabra en negrita. Una contracción (don't) cuenta como una sola palabra
+  function bioHtml(w) {
+    return w.split(/([-\s]+)/).map(function (x) {
+      var n = x.replace(/['’]/g, '').length;
+      if (!n || /^[-\s]/.test(x)) return esc(x);
+      var k = n <= 3 ? 1 : Math.ceil(n * .42), i = 0, c = 0;
+      while (c < k) { if (x[i] !== "'" && x[i] !== '’') c++; i++; }
+      return '<b class="bi">' + esc(x.slice(0, i)) + '</b>' + esc(x.slice(i));
+    }).join('');
+  }
+  // Espera a que la letra elegida esté lista antes de repartir las páginas
+  function fontReady(fn) {
+    var go = function () { requestAnimationFrame(fn); };
+    if (!document.fonts || !document.fonts.load) return go();
+    var f = fontOf()[1].split(',')[0];
+    var all = Promise.all(['400', '600', '800', 'italic 400'].map(function (x) { return document.fonts.load(x + ' 18px ' + f, 'Aa'); }));
+    Promise.race([all, new Promise(function (r) { setTimeout(r, 2500); })]).then(go, go);
+  }
+  function relayout() {
+    var q = ++ST.seq;
+    clearTimeout(ST.t);
+    ST.t = setTimeout(function () {
+      fontReady(function () { if (q === ST.seq && S.view === 'reader') layout(false, ST.at); });
+    }, 140);
+  }
+
+  function openStyle() {
+    hidePop();
+    ST.at = anchor();
+    $('styl').hidden = false;
+    renderStyle();
+    $('styl-in').scrollTop = 0;
+  }
+  function closeStyle() {
+    if ($('styl').hidden) return;
+    $('styl').hidden = true;
+    ST.at = null;
+  }
+  function renderStyle() {
+    var p = S.prefs, box = $('styl-in'), y = box.scrollTop, f = fontOf(), c = colors(), mine = !THEMES[p.theme];
+    function rng(k, l, a, b, st, val) {
+      return '<div class="opt"><span>' + l + '</span><input type="range" data-sr="' + k + '" min="' + a + '" max="' + b + '" step="' + st + '" value="' + p[k] +
+        '" aria-label="' + l + '"><output>' + val + '</output></div>';
+    }
+    var h = '<div class="opt tg-row"><span id="bio-l">Lectura biónica<small>Primeras letras en negrita</small></span>' +
+      '<button class="tog' + (p.bionic ? ' on' : '') + '" data-sb="1" role="switch" aria-checked="' + !!p.bionic + '" aria-labelledby="bio-l"></button></div>';
+    if (p.bionic) {
+      h += '<div class="biox"><p id="bio-p" class="bio" lang="en">' + 'This is how your books will look while you read.'.split(' ').map(bioHtml).join(' ') + '</p>' +
+        rng('bi', 'Resaltado', 1, 10, 1, p.bi) + rng('bt', 'Resto de la palabra', 10, 100, 5, p.bt + ' %') +
+        '<button class="btn" data-s0="1">Volver a lo normal</button></div>';
+    }
+    h += '<span class="lb">Letra</span>' + ['', 'Delgadas', 'Gruesas', 'Góticas'].map(function (g) {
+      return (g ? '<p class="fgr">' + g + '</p>' : '') + '<div class="fonts">' + Object.keys(FONTS).filter(function (k) { return FONTS[k][2] === g; }).map(function (k) {
+        return '<button data-sf="' + k + '" aria-pressed="' + (f === FONTS[k]) + '" class="' + (f === FONTS[k] ? 'on' : '') + '" style="font-family:' + FONTS[k][1] + '">' + FONTS[k][0] + '</button>';
+      }).join('') + '</div>';
+    }).join('');
+    h += '<span class="lb">Color de la página</span><div class="sws">' + Object.keys(THEMES).map(function (k) {
+      return '<button data-st="' + k + '" aria-pressed="' + (p.theme === k) + '" class="' + (p.theme === k ? 'on' : '') + '"><i style="background:' + THEMES[k][1] + ';color:' + THEMES[k][2] + '">Aa</i>' + THEMES[k][0] + '</button>';
+    }).join('') + '</div><span class="lb">Mis colores</span><div class="sws">' +
+      '<label class="' + (mine ? 'on' : '') + '"><i id="sw-bg" style="background:' + c.bg + ';color:' + c.fg + '">Aa</i>Fondo<input type="color" data-sc="bg" value="' + c.bg + '"></label>' +
+      '<label class="' + (mine ? 'on' : '') + '"><i id="sw-fg" style="background:' + c.fg + ';color:' + c.bg + '">A</i>Letra<input type="color" data-sc="fg" value="' + c.fg + '"></label></div>';
+    box.innerHTML = h;
+    box.scrollTop = y;
+    applyStyle();
+  }
+  $('r-style').onclick = openStyle;
+  $('styl-ok').onclick = closeStyle;
+  $('styl').addEventListener('click', function (e) { if (e.target === $('styl')) closeStyle(); });
+  $('styl-in').addEventListener('input', function (e) {
+    var d = e.target.dataset, p = S.prefs;
+    if (d.sr) {
+      p[d.sr] = +e.target.value;
+      e.target.nextElementSibling.textContent = d.sr === 'bt' ? p.bt + ' %' : p[d.sr];
+      savePrefs(); applyStyle();
+      if (d.sr === 'bi') relayout();
+    } else if (d.sc) {
+      var c = colors();
+      p.bg = c.bg; p.fg = c.fg; p[d.sc] = e.target.value; p.theme = 'mio';
+      savePrefs(); applyStyle();
+      $('sw-bg').style.background = $('sw-fg').style.color = p.bg;
+      $('sw-bg').style.color = $('sw-fg').style.background = p.fg;
+    }
+  });
+  $('styl-in').addEventListener('change', function (e) { if (e.target.dataset.sc) renderStyle(); });
+  $('styl-in').addEventListener('click', function (e) {
+    var t = e.target.closest('button');
+    if (!t) return;
+    var d = t.dataset, p = S.prefs;
+    if (d.sb) { p.bionic = !p.bionic; applyStyle(); buildFlow(R.book); relayout(); }
+    else if (d.s0) { p.bi = 4; p.bt = 75; relayout(); }
+    else if (d.sf) { p.font = d.sf; relayout(); }
+    else if (d.st) { p.theme = d.st; p.bg = THEMES[d.st][1]; p.fg = THEMES[d.st][2]; }
+    else return;
+    savePrefs(); haptic(); renderStyle();
   });
 
   /* ---------- Voz en inglés ---------- */
@@ -838,6 +1000,7 @@
     onTr: function (id, text, err) { var f = Tr.cbs[id]; if (f) f(text, err); },
     back: function () {
       if (!$('sheet').hidden) { closeSheet(); return true; }
+      if (!$('styl').hidden) { closeStyle(); return true; }
       if (P.el) { hidePop(); return true; }
       if (S.view !== 'library') { show('library'); return true; }
       if (S.filter !== 'all' || S.level !== 'all') { S.filter = 'all'; S.level = 'all'; renderLibrary(); return true; }

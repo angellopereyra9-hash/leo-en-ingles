@@ -1,6 +1,6 @@
 // Leo en inglés: guarda la app para abrirla sin internet. Se actualiza sola cuando cambia la versión.
-var CACHE = 'leo-d7eeb2a8678d';
-var FILES = ['./', "app.css", "app.js", "chunker.js", "covers.css", "covers.js", "dict.js", "docimport.js", "fonts.css", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512-maskable.png", "icons/icon-512.png", "img/creditos.json", "index.html", "lib/LICENSE-fflate.txt", "lib/LICENSE-pdfjs.txt", "lib/fflate.min.js", "lib/pdf.min.js", "lib/pdf.worker.min.js", "manifest.webmanifest", "stories.js"];
+var CACHE = 'leo-89e9c80ee978';
+var FILES = ['./', "app.css", "app.js", "chunker.js", "covers.css", "covers.js", "dict.js", "docimport.js", "fonts.css", "fonts2.css", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512-maskable.png", "icons/icon-512.png", "img/creditos.json", "index.html", "lib/LICENSE-fflate.txt", "lib/LICENSE-pdfjs.txt", "lib/fflate.min.js", "lib/pdf.min.js", "lib/pdf.worker.min.js", "manifest.webmanifest", "stories.js"];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
 });

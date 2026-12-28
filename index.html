@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Leo en inglés</title>
 <link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="fonts2.css">
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="covers.css">
 <meta name="theme-color" content="#24161E">
@@ -133,6 +134,9 @@
     <h2 id="r-title"></h2>
     <button class="icon txt" id="r-smaller" aria-label="Letra más pequeña">A<small>−</small></button>
     <button class="icon txt" id="r-bigger" aria-label="Letra más grande">A<small>+</small></button>
+    <button class="icon" id="r-style" aria-label="Letra, colores y lectura biónica">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+    </button>
   </header>
   <div class="stage" id="stage">
     <div class="flow" id="flow" lang="en"></div>
@@ -174,6 +178,14 @@
     <p class="ppes" id="pop-pes"></p>
   </div>
   <i class="arrow" id="pop-arrow"></i>
+</div>
+
+<!-- Letra, colores y lectura biónica -->
+<div class="styl" id="styl" hidden>
+  <div class="styl-card" role="dialog" aria-label="Letra, colores y lectura biónica">
+    <div class="styl-head"><h3>Letra y colores</h3><button class="btn styl-ok" id="styl-ok">Listo</button></div>
+    <div class="styl-in" id="styl-in"></div>
+  </div>
 </div>
 
 <!-- Confirmación -->
