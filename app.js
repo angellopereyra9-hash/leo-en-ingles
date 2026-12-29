@@ -533,7 +533,7 @@
   };
   var ST = { at: null, t: null, seq: 0 };
   (function () {
-    var d = { font: 'lit', theme: 'leo', bg: '#000000', fg: '#F3E3C8', bionic: false, bi: 4, bt: 75 };
+    var d = { font: 'lit', theme: 'leo', bg: '#000000', fg: '#F3E3C8', bionic: false, bi: 4, bt: 75, vcol: '#4285F4' };
     for (var k in d) if (S.prefs[k] == null) S.prefs[k] = d[k];
   })();
   function savePrefs() { Store.set('prefs', S.prefs); }
@@ -552,6 +552,16 @@
     var c = rgb(h).map(function (v) { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); });
     return .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
   }
+  // Color con que se pinta el texto al escuchar: tan fuerte como se pueda sin que las letras dejen de leerse
+  function marcado(col, c, light) {
+    var x = rgb(col), y = rgb(c.bg), a = light ? .6 : .78, f = lum(c.fg);
+    for (; a > .16; a -= .02) {
+      var l = lum('#' + x.map(function (v, i) { return ('0' + Math.round(v * a + y[i] * (1 - a)).toString(16)).slice(-2); }).join(''));
+      if ((Math.max(l, f) + .05) / (Math.min(l, f) + .05) >= 4.5) break;
+    }
+    var ya = a * .55, q = 'rgba(' + x.join(',') + ',';
+    return { ya: q + ya.toFixed(3) + ')', va: q + ((a - ya) / (1 - ya)).toFixed(3) + ')' };
+  }
   function readerBars() {
     var c = colors(), light = lum(c.bg) > .3;
     setBars(c.bg, light, c.bg, light);
@@ -564,9 +574,10 @@
     var ui = contrast < 3 ? (light ? '#000000' : '#FFFFFF') : c.fg; // los botones siempre se ven, aunque letra y fondo se parezcan
     var n = Math.max(1, Math.min(10, +p.bi || 4)), dim = Math.max(10, Math.min(100, +p.bt || 75)) / 100;
     var bio = { '--biw': n < 4 ? 400 : 800, '--bis': (n < 4 ? (n - 1) * .014 : (n - 4) * .007).toFixed(3) + 'em', '--bic': mix(c.fg, c.bg, dim), '--fg': c.fg };
+    var marca = marcado(p.vcol, c, light);
     var v = {
       '--night': c.bg, '--ink': c.fg, '--ink2': p.theme === 'leo' ? '#A8957B' : mix(ui, c.bg, .7), '--line': mix(ui, c.bg, .16), '--soft': mix(ui, c.bg, .07),
-      '--ya': light ? 'rgba(60,130,246,.26)' : 'rgba(66,133,244,.42)', '--va': light ? 'rgba(60,130,246,.34)' : 'rgba(66,133,244,.6)',
+      '--ya': marca.ya, '--va': marca.va,
       '--rf': fontOf()[1], '--acc': light ? '#A8481C' : '#F7B538', '--onacc': light ? '#FFFFFF' : '#000000', '--rh1': p.theme === 'leo' ? '#FFF1DF' : c.fg
     }, k;
     for (k in v) r.setProperty(k, v[k]);
@@ -677,7 +688,7 @@
 
   /* ---------- Lectura en voz alta con el texto pintado (voz.js) ---------- */
   Lee = window.Voz({
-    prefs: S.prefs, save: savePrefs, toast: function (m) { toast(m); }, go: function (p) { go(p); },
+    prefs: S.prefs, save: savePrefs, color: applyStyle, toast: function (m) { toast(m); }, go: function (p) { go(p); },
     page: function () { return R.page; }, step: function () { return R.step; }, col: function () { return R.col; }
   });
 

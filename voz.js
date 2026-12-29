@@ -4,8 +4,8 @@ window.Voz = function (X) {
   var $ = function (id) { return document.getElementById(id); };
   var WEB = 'https://angellopereyra9-hash.github.io/leo-en-ingles/';
   var BASE = (location.protocol === 'file:' ? WEB : './') + 'voz/', VER = '1';
-  var MB = { 'mujer.onnx': 32, 'hombre.onnx': 32, 'ort.wasm': 10.6, 'fonemas.js': 1.3, 'ort.js': .15, 'motor.js': .01, 'mujer.json': .01, 'hombre.json': .01 };
-  var RATES = [.7, .85, 1, 1.15, 1.3], NAMES = { mujer: 'Mujer', hombre: 'Hombre', neutra: 'Neutra' }, A = window.Android || null;
+  var MB = {  'ort.wasm': 10.6, 'fonemas.js': 1.3, 'ort.js': .15, 'motor.js': .01 };
+  var RATES = [.7, .85, 1, 1.15, 1.3], NAMES = { mujer: 'Mujer', calida: 'Mujer cálida', hombre: 'Hombre', joven: 'Hombre joven', grave: 'Hombre grave', neutra: 'Neutra' }, CORTO = { calida: 'Cálida', joven: 'Joven', grave: 'Grave' }, A = window.Android || null;
 
   /* ---------- Archivos de la voz: se bajan una vez y quedan guardados ---------- */
   var dbp = null;
@@ -45,7 +45,7 @@ window.Voz = function (X) {
     var res = {};
     return Promise.all(names.map(function (n) { return leer(n + '@' + VER).then(function (v) { if (v) res[n] = v; }); })).then(function () {
       var faltan = names.filter(function (n) { return !res[n]; }), tot = 0, hecho = {};
-      faltan.forEach(function (n) { tot += MB[n] * 1e6; });
+      faltan.forEach(function (n) { tot += (MB[n] || (/onnx$/.test(n) ? 32 : .01)) * 1e6; });
       return Promise.all(faltan.map(function (n) {
         return bajar(n, function (g) {
           hecho[n] = g; var s = 0; for (var k in hecho) s += hecho[k];
@@ -178,7 +178,7 @@ window.Voz = function (X) {
     if (tipo === 'ini') { u.t0 = performance.now(); L.espera = false; dibuja(); cancelAnimationFrame(raf); raf = requestAnimationFrame(ritmo); }
     else if (tipo === 'pos') { u.marca = true; if (L.espera) { L.espera = false; dibuja(); } en(u, pos); }
     else if (tipo === 'fin') { N.id = ''; sigue(u); }
-    else { L.play = false; L.espera = false; L.u = null; dibuja(); X.toast(A ? 'Tu tablet no tiene una voz en inglés instalada. Elige Mujer u Hombre.' : 'La voz del equipo no respondió. Toca escuchar otra vez.'); }
+    else { L.play = false; L.espera = false; L.u = null; dibuja(); X.toast(A ? 'Tu tablet no tiene una voz en inglés instalada. Elige otra de las voces.' : 'La voz del equipo no respondió. Toca escuchar otra vez.'); }
   }
   function en(u, c) { var j = 0; while (j + 1 < u.ini.length && u.ini[j + 1] <= c) j++; avanza(u.a + j); }
   function calla() { N.id = ''; try { if (A) A.stopSpeaking(); else if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) { } }
@@ -201,7 +201,7 @@ window.Voz = function (X) {
     b.classList.toggle('sigue', L.play); b.classList.toggle('espera', !!espera);
     b.setAttribute('aria-label', L.play ? 'Pausar' : 'Escuchar');
     $('a-rate').textContent = String(pr().vrate).replace('.', ',') + 'x';
-    $('a-voz').textContent = NAMES[pr().voz] || 'Voz';
+    $('a-voz').textContent = CORTO[pr().voz] || NAMES[pr().voz] || 'Voz';
   }
   function oracion(a, lim) { // hasta dónde llega la oración que empieza en la palabra a
     var tope = Math.min(lim, PAR[T[a].p].b), i;
@@ -319,21 +319,27 @@ window.Voz = function (X) {
   /* ---------- Hoja de voz ---------- */
   function abreVoz() { $('vozs').hidden = false; dibujaVoz(); }
   function cierraVoz() { $('vozs').hidden = true; }
+  var PINTA = [['#4285F4', 'Azul'], ['#F2C14E', 'Amarillo'], ['#3FA66B', 'Verde'], ['#E5679A', 'Rosa'], ['#EE7B30', 'Naranja'], ['#9B72E8', 'Violeta']];
   function dibujaVoz() {
-    var p = pr();
+    var p = pr(), otro = !PINTA.some(function (c) { return c[0] === p.vcol; });
     function bs(l) { return '<div class="fonts">' + l + '</div>'; }
-    $('vozs-in').innerHTML = '<span class="lb">Voz</span>' + bs(['mujer', 'hombre', 'neutra'].map(function (v) { return '<button data-vz="' + v + '" aria-pressed="' + (p.voz === v) + '" class="' + (p.voz === v ? 'on' : '') + '">' + NAMES[v] + '</button>'; }).join('')) +
-      '<p class="vnota">' + (p.voz ? 'Mujer y Hombre se descargan una sola vez y luego funcionan sin internet. Neutra es la voz de tu equipo y no descarga nada.' : 'Elige una voz para empezar. Mujer y Hombre suenan más naturales: la primera vez se descargan unos 45 MB y después funcionan sin internet. Neutra es la voz de tu equipo y no descarga nada.') + '</p>' +
+    $('vozs-in').innerHTML = '<span class="lb">Voz</span>' + bs(Object.keys(NAMES).map(function (v) { return '<button data-vz="' + v + '" aria-pressed="' + (p.voz === v) + '" class="' + (p.voz === v ? 'on' : '') + '">' + NAMES[v] + '</button>'; }).join('')) +
+      '<p class="vnota">' + (p.voz ? 'Cada voz se descarga una sola vez (unos 32 MB) y luego funciona sin internet. Neutra es la voz de tu equipo y no descarga nada.' : 'Elige una voz para empezar. La primera vez se descargan unos 45 MB y después funciona sin internet. Neutra es la voz de tu equipo y no descarga nada.') + '</p>' +
       '<span class="lb">Velocidad</span>' + bs(RATES.map(function (r) { return '<button data-vr="' + r + '" aria-pressed="' + (p.vrate === r) + '" class="' + (p.vrate === r ? 'on' : '') + '">' + String(r).replace('.', ',') + 'x</button>'; }).join('')) +
+      '<span class="lb">Color del marcado</span><div class="vcols">' + PINTA.map(function (c) { return '<button data-vc="' + c[0] + '" aria-label="' + c[1] + '" aria-pressed="' + (p.vcol === c[0]) + '" class="' + (p.vcol === c[0] ? 'on' : '') + '"><i style="background:' + c[0] + '"></i></button>'; }).join('') +
+      '<label class="' + (otro ? 'on' : '') + '"><i class="' + (otro ? '' : 'arco') + '"' + (otro ? ' style="background:' + p.vcol + '"' : '') + '></i><input type="color" data-vcp="1" aria-label="Elegir otro color" value="' + p.vcol + '"></label></div>' +
       '<div class="opt tg-row"><span id="va-l">Pasar de hoja sola<small>Apagado: el audio se detiene al terminar la hoja</small></span><button class="tog' + (p.vauto ? ' on' : '') + '" data-va="1" role="switch" aria-checked="' + !!p.vauto + '" aria-labelledby="va-l"></button></div>';
   }
   $('vozs-in').addEventListener('click', function (e) {
     var t = e.target.closest('button'); if (!t) return; var d = t.dataset, p = pr();
     if (d.vz) { var antes = p.voz; activa(); p.voz = d.vz; X.save(); if (!antes) { cierraVoz(); dibuja(); escucha(); return; } if (antes !== d.vz) reinicia(); }
     else if (d.vr) { p.vrate = +d.vr; X.save(); reinicia(); }
+    else if (d.vc) { p.vcol = d.vc; X.save(); X.color(); }
     else if (d.va) { p.vauto = !p.vauto; X.save(); if (L.on && T.length) { limites(X.page()); if (L.play) suena(L.i); } }
     dibujaVoz();
   });
+  $('vozs-in').addEventListener('input', function (e) { if (e.target.dataset.vcp) { pr().vcol = e.target.value; X.save(); X.color(); var i = e.target.previousElementSibling; i.className = ''; i.style.background = e.target.value; } });
+  $('vozs-in').addEventListener('change', function (e) { if (e.target.dataset.vcp) dibujaVoz(); });
   $('vozs-ok').onclick = cierraVoz;
   $('vozs').addEventListener('click', function (e) { if (e.target === $('vozs')) cierraVoz(); });
   $('r-audio').onclick = abre;
