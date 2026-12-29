@@ -3,7 +3,8 @@ window.Voz = function (X) {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var WEB = 'https://angellopereyra9-hash.github.io/leo-en-ingles/';
-  var BASE = (location.protocol === 'file:' ? WEB : './') + 'voz/', VER = '1';
+  var BASE = (location.protocol === 'file:' ? WEB : './') + 'voz/', VER = '1', NUEVO = { 'motor.js': '2' };
+  function ver(n) { return NUEVO[n] || VER; }
   var MB = {  'ort.wasm': 10.6, 'fonemas.js': 1.3, 'ort.js': .15, 'motor.js': .01 };
   var RATES = [.7, .85, 1, 1.15, 1.3], NAMES = { mujer: 'Mujer', calida: 'Mujer cálida', hombre: 'Hombre', joven: 'Hombre joven', grave: 'Hombre grave', neutra: 'Neutra' }, CORTO = { calida: 'Cálida', joven: 'Joven', grave: 'Grave' }, A = window.Android || null;
 
@@ -28,7 +29,7 @@ window.Voz = function (X) {
     }).catch(function () { });
   }
   function bajar(n, avance) {
-    return fetch(BASE + n + '?v=' + VER).then(function (r) {
+    return fetch(BASE + n + '?v=' + ver(n)).then(function (r) {
       if (!r.ok) throw new Error('red');
       if (!r.body || !r.body.getReader) return r.arrayBuffer();
       var rd = r.body.getReader(), parts = [], got = 0;
@@ -43,14 +44,14 @@ window.Voz = function (X) {
   // Trae los archivos que falten; informa el avance total
   function traer(names) {
     var res = {};
-    return Promise.all(names.map(function (n) { return leer(n + '@' + VER).then(function (v) { if (v) res[n] = v; }); })).then(function () {
+    return Promise.all(names.map(function (n) { return leer(n + '@' + ver(n)).then(function (v) { if (v) res[n] = v; }); })).then(function () {
       var faltan = names.filter(function (n) { return !res[n]; }), tot = 0, hecho = {};
       faltan.forEach(function (n) { tot += (MB[n] || (/onnx$/.test(n) ? 32 : .01)) * 1e6; });
       return Promise.all(faltan.map(function (n) {
         return bajar(n, function (g) {
           hecho[n] = g; var s = 0; for (var k in hecho) s += hecho[k];
           if (tot > 2e6) estado('Descargando la voz… ' + Math.min(99, Math.round(100 * s / tot)) + ' %');
-        }).then(function (b) { res[n] = b; return guardar(n + '@' + VER, b); });
+        }).then(function (b) { res[n] = b; return guardar(n + '@' + ver(n), b); });
       }));
     }).then(function () { return res; });
   }
@@ -225,8 +226,12 @@ window.Voz = function (X) {
     }
     return L.buf[key];
   }
-  function suena(a) { // lee desde la palabra a
+  function olvida() { L.buf = {}; if (M.w) M.w.postMessage({ tipo: 'olvida', hasta: M.n }); }
+  function suena(a, salto) { // lee desde la palabra a; con salto espera un instante por si siguen tocando las flechas
     var k = ++L.k; L.play = true; L.u = null; L.i = a; L.espera = true; callar(); dibuja(); pinta();
+    if (salto) setTimeout(function () { if (k === L.k) arranca(a, k); }, 200); else arranca(a, k);
+  }
+  function arranca(a, k) {
     if (pr().voz === 'neutra') { L.u = { a: a, b: oracion(a, L.fin) }; if (!/[A-Za-z0-9À-ÿ]/.test(T.slice(a, L.u.b).map(function (t) { return t.x; }).join(''))) return sigue(L.u); return neutra(L.u); }
     genera(a).then(function (u) {
       if (k !== L.k) return;
@@ -268,8 +273,8 @@ window.Voz = function (X) {
     L.play = false; L.u = null; L.k++; L.hecho = X.page(); L.i = -1; pinta(); dibuja();
     if (L.fin >= T.length) X.toast('Fin de la historia');
   }
-  au.addEventListener('ended', function () { if (L.on && L.play && L.u) sigue(L.u); });
-  au.addEventListener('pause', function () { if (!mio && L.play && L.u && !au.ended && au.src === url) { L.play = false; dibuja(); } });
+  au.addEventListener('ended', function () { if (L.on && L.play && L.u && !L.u.neutra && au.ended && au.src === url) sigue(L.u); });
+  au.addEventListener('pause', function () { if (!mio && L.play && L.u && !L.u.neutra && au.paused && !au.ended && au.src === url) { L.play = false; dibuja(); } });
   function callar() { calla(); mio = true; if (L.act !== true || au.src.indexOf('data:') !== 0) au.pause(); }
   function pausa() { if (!L.play) return; L.play = false; if (!L.u || L.u.neutra) { L.k++; L.u = null; } callar(); L.espera = false; dibuja(); }
   function mueve(p) { L.yo = true; X.go(p); L.yo = false; }
@@ -297,11 +302,11 @@ window.Voz = function (X) {
   }
   function saltar(a, iba) {
     var p = hoja(a); if (p !== X.page()) mueve(p);
-    L.hecho = -1; L.ini = a; limites(p);
-    if (iba) suena(a); else { L.k++; L.u = null; L.i = a; pinta(); }
+    L.hecho = -1; L.ini = a; limites(p); olvida();
+    if (iba) suena(a, true); else { L.k++; L.u = null; L.i = a; pinta(); }
   }
   function reinicia() { // cambió la voz o la velocidad: sigue desde la misma palabra
-    L.buf = {}; dibuja();
+    olvida(); dibuja();
     if (L.play) suena(L.i); else { L.u = null; L.k++; }
   }
 
@@ -312,7 +317,7 @@ window.Voz = function (X) {
   }
   function cierra() {
     cierraVoz(); if (!L.on) return;
-    L.play = false; L.k++; L.u = null; L.i = -1; callar(); pinta(); L.on = false; L.buf = {};
+    L.play = false; L.k++; L.u = null; L.i = -1; callar(); pinta(); L.on = false; olvida();
     $('r-bar').hidden = false; $('a-bar').hidden = true;
   }
 
@@ -368,7 +373,7 @@ window.Voz = function (X) {
         L.ini = Math.min(L.i, Math.max(L.ini, PAR[T[L.i].p].a)); limites(q); pinta(); return;
       }
       if (L.i >= 0 && hoja(L.i) === p) return;
-      var iba = L.play; L.k++; L.u = null; L.play = false; L.espera = false; callar(); L.i = -1; pinta(); dibuja();
+      var iba = L.play; L.k++; L.u = null; L.play = false; L.espera = false; callar(); olvida(); L.i = -1; pinta(); dibuja();
       clearTimeout(tg);
       if (iba) { L.play = true; L.espera = true; dibuja(); tg = setTimeout(function () { if (!L.on || !L.play || L.i >= 0) return; var a = primera(X.page()); if (a >= T.length) { L.play = L.espera = false; dibuja(); return; } a = hojaActual(); if (a >= 0) suena(a); }, 420); }
     }

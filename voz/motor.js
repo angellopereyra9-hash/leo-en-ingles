@@ -1,7 +1,7 @@
 /* Motor de voz de Leo (corre aparte de la pantalla para que no se trabe).
    Convierte una oración en audio y dice en qué segundo empieza cada palabra. */
 (function () {
-  var ses = null, cfg = null, cache = {}, cola = Promise.resolve();
+  var ses = null, cfg = null, cache = {}, cola = Promise.resolve(), viejo = 0;
   var STRIP = { 'ˈ': 1, 'ˌ': 1, 'ː': 1, ' ': 1 }, VOC = {};
   'aeiouæɑɐəɚɛɜɪɔʊʌɒᵻɾ'.split('').forEach(function (c) { VOC[c] = 1; });
 
@@ -77,14 +77,16 @@
   }
   self.onmessage = function (e) {
     var m = e.data;
+    if (m.tipo === 'olvida') { viejo = m.hasta; return; } // saltó a otra parte: lo pendiente ya no hace falta
     cola = cola.then(async function () {
+      await new Promise(function (r) { setTimeout(r, 4); }); // deja entrar un «olvida» que haya llegado mientras tanto
       try {
         if (m.tipo === 'carga') {
           cfg = m.cfg; cache = {}; if (ses) { try { await ses.release(); } catch (x) {} ses = null; }
           if (m.wasm) { ort.env.wasm.numThreads = 1; ort.env.wasm.proxy = false; ort.env.wasm.wasmPaths = { 'ort-wasm-simd.wasm': URL.createObjectURL(new Blob([m.wasm], { type: 'application/wasm' })) }; }
           ses = await ort.InferenceSession.create(new Uint8Array(m.modelo), { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
           self.postMessage({ id: m.id });
-        } else { var r = await dice(m); self.postMessage(r, [r.wav]); }
+        } else if (m.id <= viejo) throw new Error('olvidado'); else { var r = await dice(m); self.postMessage(r, [r.wav]); }
       } catch (x) { self.postMessage({ id: m.id, error: String(x && x.message || x) }); }
     });
   };
