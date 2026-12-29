@@ -243,7 +243,18 @@
 <script src="app.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
-  addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  var habia = !!navigator.serviceWorker.controller;
+  addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (r) {
+      // al volver a la app también busca si hay una versión nueva
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) r.update().catch(function () {}); });
+    }).catch(function () {});
+  });
+  // Cuando llega una versión nueva se muestra sola, sin interrumpir la lectura ni un libro que se está agregando
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!habia) { habia = true; return; }
+    (function ver() { if (/reading|importing/.test(document.body.className)) setTimeout(ver, 2000); else location.reload(); })();
+  });
 }
 // Pide al navegador que no borre los libros y palabras guardados
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(function () {}); }
