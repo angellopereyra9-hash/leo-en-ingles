@@ -1,0 +1,6 @@
+Voces de lectura de Leo en inglés
+- Voz de mujer: Piper en_US amy (medium), datos de MycroftAI/mimic3-voices.
+- Voz de hombre: Piper en_US hfc_male (medium), datos Hi-Fi-CAPTAIN (NICT), CC BY-NC-SA 4.0 (uso no comercial).
+- ort.js / ort.wasm: ONNX Runtime Web 1.17.3, MIT.
+- fonemas.js: phonemizer 1.2.1 (Apache 2.0), incluye eSpeak NG (GPL v3): https://github.com/espeak-ng/espeak-ng
+Los modelos están convertidos a 16 bits y muestran además la duración de cada fonema.

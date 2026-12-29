@@ -66,10 +66,13 @@
   function haptic() { try { if (A && A.haptic) A.haptic(); } catch (e) {} }
   function setBars(s, sDark, n, nDark) { try { if (A && A.bars) A.bars(s, sDark, n, nDark); } catch (e) {} }
 
+  var Lee = null; // lectura en voz alta
+
   /* ---------- Navegación ---------- */
   function show(v) {
     hidePop();
     closeStyle();
+    if (v !== 'reader' && Lee) Lee.cierra();
     S.view = v;
     ['library', 'phrases', 'import', 'reader'].forEach(function (x) {
       $('v-' + x).classList.toggle('on', x === v);
@@ -337,7 +340,7 @@
       '<p class="hint">Toca una palabra para ver su traducción y escuchar cómo se pronuncia. Toca otra parte de la pantalla para ocultarla. ' +
       'Desliza hacia la izquierda para pasar de página.</p></header>';
     b.paras.forEach(function (p, pi) {
-      h += '<p' + (pi === 0 ? ' class="first"' : '') + '>';
+      h += '<p data-p="' + pi + '"' + (pi === 0 ? ' class="first"' : '') + '>';
       p.forEach(function (c, ci) {
         var k = R.chunks.length;
         R.chunks.push({ en: c[0], es: c[1], pi: pi, ci: ci, err: null });
@@ -348,6 +351,7 @@
     h += '<div class="fin"><p>Fin</p><button data-act="home">Volver a la biblioteca</button><i class="endmark" id="endmark"></i></div>';
     $('flow').innerHTML = h;
     R.spans = [].slice.call($('flow').querySelectorAll('.c'));
+    if (Lee) Lee.texto();
   }
 
   var WORD_RE = /[A-Za-zÀ-ÖØ-öø-ÿ](?:[A-Za-zÀ-ÖØ-öø-ÿ'’\-]*[A-Za-zÀ-ÖØ-öø-ÿ])?/g;
@@ -406,17 +410,17 @@
     fl.style.height = H + 'px';
     fl.style.columnWidth = colW + 'px';
     fl.style.columnGap = G + 'px';
-    R.step = W + G; R.two = two;
+    R.step = W + G; R.two = two; R.col = colW;
     fl.style.transition = 'none';
     setX(0);
     R.pages = pageOf($('endmark')) + 1;
     var p = (keep >= 0 && R.spans[keep]) ? pageOf(R.spans[keep]) : 0;
-    go(p, false);
+    go(p, false, true);
   }
 
   function setX(x) { $('flow').style.transform = 'translate3d(' + x + 'px,0,0)'; }
 
-  function go(p, anim) {
+  function go(p, anim, porLetra) {
     p = Math.max(0, Math.min(R.pages - 1, p));
     hidePop();
     R.page = p;
@@ -431,6 +435,7 @@
     $('r-prev').disabled = p === 0;
     $('r-next').disabled = p === R.pages - 1;
     saveProgress();
+    if (Lee) Lee.hoja(p, porLetra);
   }
 
   function saveProgress() {
@@ -477,7 +482,7 @@
     }
     if (Math.abs(dx) < 12 && Math.abs(dy) < 12) {
       var w = e.target.closest('.w');
-      if (w) tapWord(w);
+      if (w) { Lee.pausa(); tapWord(w); }
       else if (!e.target.closest('button')) hidePop();
     }
   });
@@ -561,6 +566,7 @@
     var bio = { '--biw': n < 4 ? 400 : 800, '--bis': (n < 4 ? (n - 1) * .014 : (n - 4) * .007).toFixed(3) + 'em', '--bic': mix(c.fg, c.bg, dim), '--fg': c.fg };
     var v = {
       '--night': c.bg, '--ink': c.fg, '--ink2': p.theme === 'leo' ? '#A8957B' : mix(ui, c.bg, .7), '--line': mix(ui, c.bg, .16), '--soft': mix(ui, c.bg, .07),
+      '--ya': light ? 'rgba(60,130,246,.26)' : 'rgba(66,133,244,.42)', '--va': light ? 'rgba(60,130,246,.34)' : 'rgba(66,133,244,.6)',
       '--rf': fontOf()[1], '--acc': light ? '#A8481C' : '#F7B538', '--onacc': light ? '#FFFFFF' : '#000000', '--rh1': p.theme === 'leo' ? '#FFF1DF' : c.fg
     }, k;
     for (k in v) r.setProperty(k, v[k]);
@@ -667,6 +673,12 @@
     else if (d.st) { p.theme = d.st; p.bg = THEMES[d.st][1]; p.fg = THEMES[d.st][2]; }
     else return;
     savePrefs(); haptic(); renderStyle();
+  });
+
+  /* ---------- Lectura en voz alta con el texto pintado (voz.js) ---------- */
+  Lee = window.Voz({
+    prefs: S.prefs, save: savePrefs, toast: function (m) { toast(m); }, go: function (p) { go(p); },
+    page: function () { return R.page; }, step: function () { return R.step; }, col: function () { return R.col; }
   });
 
   /* ---------- Voz en inglés ---------- */
@@ -997,11 +1009,13 @@
 
   /* ---------- Puente con Android ---------- */
   window.App = {
+    onVoz: function (id, tipo, pos) { Lee.aviso(id, tipo, pos); },
     onTr: function (id, text, err) { var f = Tr.cbs[id]; if (f) f(text, err); },
     back: function () {
       if (!$('sheet').hidden) { closeSheet(); return true; }
       if (!$('styl').hidden) { closeStyle(); return true; }
       if (P.el) { hidePop(); return true; }
+      if (Lee.atras()) return true;
       if (S.view !== 'library') { show('library'); return true; }
       if (S.filter !== 'all' || S.level !== 'all') { S.filter = 'all'; S.level = 'all'; renderLibrary(); return true; }
       return false;

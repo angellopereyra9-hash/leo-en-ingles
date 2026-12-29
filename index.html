@@ -127,16 +127,39 @@
 
 <!-- Lector -->
 <section id="v-reader" class="view dark">
-  <header class="rbar">
+  <header class="rbar" id="r-bar">
     <button class="icon" data-act="home" aria-label="Volver a la biblioteca">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
     </button>
     <h2 id="r-title"></h2>
+    <button class="icon" id="r-audio" aria-label="Escuchar en voz alta">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18.2 6.5a8 8 0 0 1 0 11"/></svg>
+    </button>
     <button class="icon txt" id="r-smaller" aria-label="Letra más pequeña">A<small>−</small></button>
     <button class="icon txt" id="r-bigger" aria-label="Letra más grande">A<small>+</small></button>
     <button class="icon" id="r-style" aria-label="Letra, colores y lectura biónica">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
     </button>
+  </header>
+  <header class="rbar abar" id="a-bar" hidden>
+    <button class="icon" id="a-x" aria-label="Cerrar el audio">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <p class="amsg" id="a-msg" role="status" hidden></p>
+    <div class="actl" id="a-ctl">
+      <button class="icon" id="a-prev" aria-label="Párrafo anterior">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6l-8 6 8 6zM6.5 6v12"/></svg>
+      </button>
+      <button class="icon aplay" id="a-play" aria-label="Escuchar">
+        <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+        <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6v12M15.5 6v12"/></svg>
+      </button>
+      <button class="icon" id="a-next" aria-label="Párrafo siguiente">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l8 6-8 6zM17.5 6v12"/></svg>
+      </button>
+      <button class="achip" id="a-rate" aria-label="Cambiar velocidad">1x</button>
+      <button class="achip" id="a-voz" aria-label="Elegir voz">Voz</button>
+    </div>
   </header>
   <div class="stage" id="stage">
     <div class="flow" id="flow" lang="en"></div>
@@ -188,6 +211,14 @@
   </div>
 </div>
 
+<!-- Voz de lectura -->
+<div class="styl" id="vozs" hidden>
+  <div class="styl-card" role="dialog" aria-label="Voz de lectura">
+    <div class="styl-head"><h3>Voz de lectura</h3><button class="btn styl-ok" id="vozs-ok">Listo</button></div>
+    <div class="styl-in" id="vozs-in"></div>
+  </div>
+</div>
+
 <!-- Confirmación -->
 <div class="overlay" id="sheet" hidden>
   <div class="sheet-card">
@@ -207,6 +238,7 @@
 <script src="covers.js"></script>
 <script src="chunker.js"></script>
 <script src="docimport.js"></script>
+<script src="voz.js"></script>
 <script src="app.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
